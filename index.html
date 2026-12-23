@@ -86,6 +86,52 @@
     50%      { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0.0); }
   }
 
+  .alarm-stack { display: flex; flex-direction: column; gap: 12px; }
+  .alarm-stack:not(:empty) { margin-bottom: 16px; }
+  .alarm-box {
+    display: none;
+    align-items: flex-start;
+    gap: 14px;
+    background: linear-gradient(135deg, #7f1d1d, #dc2626);
+    color: #fff;
+    border: 2px solid #fca5a5;
+    border-radius: 14px;
+    padding: 16px 18px;
+    box-shadow: 0 10px 30px -12px rgba(220, 38, 38, 0.65);
+    animation: alarmPop 0.25s ease-out;
+  }
+  .alarm-box.show { display: flex; }
+  .alarm-box.link { background: linear-gradient(135deg, #7c2d12, #ea580c); border-color: #fdba74; }
+  .alarm-ico { font-size: 28px; line-height: 1; flex: none; }
+  .alarm-copy { flex: 1; min-width: 0; }
+  .alarm-title { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #fecaca; }
+  .alarm-box.link .alarm-title { color: #fed7aa; }
+  .alarm-big { font-size: 24px; font-weight: 800; letter-spacing: 0.6px; margin-top: 4px; line-height: 1.2; }
+  .alarm-detail { font-size: 13px; line-height: 1.5; margin-top: 5px; color: #fee2e2; }
+  .alarm-box.link .alarm-detail { color: #ffedd5; }
+  .alarm-close {
+    flex: none;
+    align-self: center;
+    background: #fff;
+    color: #991b1b;
+    border: none;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 9px 16px;
+    cursor: pointer;
+  }
+  .alarm-close:hover { background: #fee2e2; }
+  .alarm-close:focus-visible { outline: 3px solid #fde68a; outline-offset: 2px; }
+  @keyframes alarmPop {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (max-width: 640px) {
+    .alarm-big { font-size: 19px; }
+    .alarm-ico { display: none; }
+  }
+
   .grid { display: grid; gap: 16px; }
   .grid-3 { grid-template-columns: 1.15fr 0.95fr 1.2fr; }
   .grid-2 { grid-template-columns: 1fr 1fr; }
@@ -372,6 +418,45 @@
   <ul id="reasons"></ul>
 </div>
 
+<div class="alarm-stack" id="alarmStack" aria-live="assertive">
+  <div class="alarm-box" id="alarmFireBox" role="alert">
+    <span class="alarm-ico" aria-hidden="true">&#128293;</span>
+    <div class="alarm-copy">
+      <div class="alarm-title">Fire alert</div>
+      <div class="alarm-big" id="alarmFireBig">FIRE DETECTED</div>
+      <div class="alarm-detail" id="alarmFireDetail"></div>
+    </div>
+    <button type="button" class="alarm-close" data-close-alarm="fire">Close</button>
+  </div>
+  <div class="alarm-box" id="alarmFloodBox" role="alert">
+    <span class="alarm-ico" aria-hidden="true">&#127754;</span>
+    <div class="alarm-copy">
+      <div class="alarm-title">Flash flood alert</div>
+      <div class="alarm-big" id="alarmFloodBig">FLASH FLOOD DETECTED</div>
+      <div class="alarm-detail" id="alarmFloodDetail"></div>
+    </div>
+    <button type="button" class="alarm-close" data-close-alarm="flood">Close</button>
+  </div>
+  <div class="alarm-box link" id="alarmFloodLinkBox" role="alert">
+    <span class="alarm-ico" aria-hidden="true">&#128225;</span>
+    <div class="alarm-copy">
+      <div class="alarm-title">Flood system &middot; LoRa link alert</div>
+      <div class="alarm-big" id="alarmFloodLinkBig">FLOOD / LoRa SYSTEM NOT RESPONDING</div>
+      <div class="alarm-detail" id="alarmFloodLinkDetail"></div>
+    </div>
+    <button type="button" class="alarm-close" data-close-alarm="floodLink">Close</button>
+  </div>
+  <div class="alarm-box link" id="alarmFireLinkBox" role="alert">
+    <span class="alarm-ico" aria-hidden="true">&#128225;</span>
+    <div class="alarm-copy">
+      <div class="alarm-title">Fire node &middot; RF link alert</div>
+      <div class="alarm-big" id="alarmFireLinkBig">FIRE NODE NOT RESPONDING</div>
+      <div class="alarm-detail" id="alarmFireLinkDetail"></div>
+    </div>
+    <button type="button" class="alarm-close" data-close-alarm="fireLink">Close</button>
+  </div>
+</div>
+
 <div class="grid grid-3">
   <div class="card" id="distCard">
     <div class="label">Flash flood &middot; Distance (ultrasonic)</div>
@@ -452,6 +537,10 @@
   var FLOOD_TX_MAX_AGE_S = 3.5;
   var FIRE_MAX_AGE_S = 8;
   var POLL_MS = 1000;
+  var FIRE_CONFIRM_MS = 4000;
+  var FLOOD_CONFIRM_MS = 4000;
+  var LINK_CONFIRM_MS = 3000;
+  var ALARM_AUTO_CLOSE_MS = 5000;
 
   var state = {
     flood: null,
@@ -495,6 +584,88 @@
     var el = $(id);
     el.className = 'v' + (cls ? ' ' + cls : '');
     el.textContent = text;
+  }
+
+  var ALARM_UI = {
+    fire: { box: 'alarmFireBox', big: 'alarmFireBig', detail: 'alarmFireDetail' },
+    flood: { box: 'alarmFloodBox', big: 'alarmFloodBig', detail: 'alarmFloodDetail' },
+    floodLink: { box: 'alarmFloodLinkBox', big: 'alarmFloodLinkBig', detail: 'alarmFloodLinkDetail' },
+    fireLink: { box: 'alarmFireLinkBox', big: 'alarmFireLinkBig', detail: 'alarmFireLinkDetail' }
+  };
+
+  function newAlarm() {
+    return { rawSince: 0, active: false, visible: false, dismissed: false, timer: null };
+  }
+
+  var alarms = {
+    fire: newAlarm(),
+    flood: newAlarm(),
+    floodLink: newAlarm(),
+    fireLink: newAlarm()
+  };
+
+  function resetAlarm(key) {
+    var a = alarms[key];
+    if (a.timer) { clearTimeout(a.timer); a.timer = null; }
+    a.rawSince = 0;
+    a.active = false;
+    a.visible = false;
+    a.dismissed = false;
+    var ui = ALARM_UI[key];
+    var box = ui && $(ui.box);
+    if (box) box.classList.remove('show');
+  }
+
+  function dismissAlarm(key) {
+    var a = alarms[key];
+    if (!a) return;
+    a.dismissed = true;
+    a.visible = false;
+    if (a.timer) { clearTimeout(a.timer); a.timer = null; }
+    var ui = ALARM_UI[key];
+    var box = ui && $(ui.box);
+    if (box) box.classList.remove('show');
+  }
+
+  function updateAlarm(key, raw, nowMs, delayMs) {
+    var a = alarms[key];
+    if (!raw) {
+      resetAlarm(key);
+      return false;
+    }
+    if (!a.rawSince) a.rawSince = nowMs;
+    if (!a.active && nowMs - a.rawSince >= delayMs) {
+      a.active = true;
+      if (!a.dismissed) {
+        a.visible = true;
+        if (!a.timer) {
+          a.timer = setTimeout(function () {
+            a.timer = null;
+            if (!a.visible) return;
+            a.dismissed = true;
+            a.visible = false;
+            var ui = ALARM_UI[key];
+            var box = ui && $(ui.box);
+            if (box) box.classList.remove('show');
+          }, ALARM_AUTO_CLOSE_MS);
+        }
+      }
+    }
+    return a.active;
+  }
+
+  function paintAlarm(key, active, bigText, detailText) {
+    var ui = ALARM_UI[key];
+    if (!ui) return;
+    var box = $(ui.box);
+    var show = !!active && alarms[key].visible;
+    if (!box) return;
+    box.classList.toggle('show', show);
+    if (!show) return;
+    var big = $(ui.big);
+    if (big && bigText !== undefined && bigText !== null) big.textContent = bigText;
+    var detail = $(ui.detail);
+    if (detail && detailText !== undefined && detailText !== null) detail.textContent = detailText;
   }
 
   function fetchJson(path) {
@@ -609,34 +780,66 @@
       setChip('cloudChip', 'CLOUD: WAITING', '');
     }
 
+    /* ---------- alarm confirmation (debounce) ---------- */
+    var nowMs = Date.now();
+    var fireRaw = cloudOk && fireActive;
+    var floodRaw = cloudOk && floodCond;
+    var floodLinkRaw = cloudOk && (!rx || !rxOk || !latest || !txOk || (latest && !ackOk));
+    var fireLinkRaw = cloudOk && (!fireLatest || !fireFresh);
+
+    var fireAlarm = updateAlarm('fire', fireRaw, nowMs, FIRE_CONFIRM_MS);
+    var floodAlarm = updateAlarm('flood', floodRaw, nowMs, FLOOD_CONFIRM_MS);
+    var floodLinkAlarm = updateAlarm('floodLink', floodLinkRaw, nowMs, LINK_CONFIRM_MS);
+    var fireLinkAlarm = updateAlarm('fireLink', fireLinkRaw, nowMs, LINK_CONFIRM_MS);
+
+    var floodLinkIssues = [];
+    if (floodLinkAlarm) {
+      if (!rx) floodLinkIssues.push('no receiver heartbeat');
+      else if (!rxOk) floodLinkIssues.push('receiver heartbeat stale (' + fmtAge(rxAge) + ')');
+      if (!latest) floodLinkIssues.push('no LoRa ultrasonic data');
+      else if (!txOk) floodLinkIssues.push('LoRa data stale (' + fmtAge(txAge) + ')');
+      if (latest && !ackOk) floodLinkIssues.push('receiver ACK missing');
+    }
+    paintAlarm('fire', fireAlarm, 'FIRE DETECTED',
+      fireAlarm ? 'Node ' + (fireLatest.id || 'fire-node-1') + ' reported ' + (fireLatest.why || 'alarm') + (fireDetail(fireLatest) ? ' \u2014 ' + fireDetail(fireLatest) : '') + '.' : '');
+    paintAlarm('flood', floodAlarm, 'FLASH FLOOD DETECTED',
+      floodAlarm && d !== null ? 'Distance ' + d.toFixed(1) + ' cm is below 10 cm (confirmed for 4 s).' : '');
+    paintAlarm('floodLink', floodLinkAlarm, 'FLOOD / LoRa SYSTEM NOT RESPONDING',
+      floodLinkAlarm ? 'Confirmed for 3 s: ' + floodLinkIssues.join(', ') + '.' : '');
+    paintAlarm('fireLink', fireLinkAlarm, 'FIRE NODE NOT RESPONDING',
+      fireLinkAlarm ? (fireLatest ? 'No node message for ' + fmtAge(fireAge) + ' (confirmed for 3 s).' : 'No data from the fire node yet (confirmed for 3 s).') : '');
+
     /* ---------- warning banner ---------- */
     var reasons = [];
     if (!cloudOk) {
       reasons.push('Cloud feed error: ' + state.cloudError + ' \u2014 retrying\u2026');
-    }
-    if (cloudOk) {
-      if (!rx) {
-        reasons.push('No heartbeat from the flood receiver yet (RX offline or Wi-Fi down).');
-      } else if (!rxOk) {
-        reasons.push('Flood receiver heartbeat is stale (' + fmtAge(rxAge) + ') \u2014 RX offline or Wi-Fi lost.');
+    } else {
+      if (floodLinkAlarm) {
+        if (!rx) {
+          reasons.push('No heartbeat from the flood receiver yet (RX offline or Wi-Fi down).');
+        } else if (!rxOk) {
+          reasons.push('Flood receiver heartbeat is stale (' + fmtAge(rxAge) + ') \u2014 RX offline or Wi-Fi lost.');
+        }
+        if (!latest) {
+          reasons.push('No ultrasonic data received from the LoRa transmitter.');
+        } else if (!txOk) {
+          reasons.push('Flood sensor data is stale (' + fmtAge(txAge) + ') \u2014 LoRa signal from TX lost.');
+        }
+        if (latest && !ackOk) {
+          reasons.push('Flood TX did not confirm the receiver ACK \u2014 downlink/receiver reply missing.');
+        }
       }
-      if (!latest) {
-        reasons.push('No ultrasonic data received from the LoRa transmitter.');
-      } else if (!txOk) {
-        reasons.push('Flood sensor data is stale (' + fmtAge(txAge) + ') \u2014 LoRa signal from TX lost.');
-      }
-      if (latest && !ackOk) {
-        reasons.push('Flood TX did not confirm the receiver ACK \u2014 downlink/receiver reply missing.');
-      }
-      if (floodCond) {
+      if (floodAlarm) {
         reasons.push('Ultrasonic distance ' + d.toFixed(1) + ' cm is below 10 cm \u2014 flood condition detected.');
       }
-
-      if (!fireLatest) {
-        reasons.push('No data from the fire node yet \u2014 RFD868ux fire node or local sync bridge is offline.');
-      } else if (!fireFresh) {
-        reasons.push('Fire node data is stale (' + fmtAge(fireAge) + ') \u2014 RFD868ux receiver, bridge or cloud sync offline.');
-      } else if (fireActive) {
+      if (fireLinkAlarm) {
+        if (!fireLatest) {
+          reasons.push('No data from the fire node yet \u2014 RFD868ux fire node or local sync bridge is offline.');
+        } else {
+          reasons.push('Fire node data is stale (' + fmtAge(fireAge) + ') \u2014 RFD868ux receiver, bridge or cloud sync offline.');
+        }
+      }
+      if (fireAlarm) {
         var who = fireLatest.id || 'fire-node-1';
         var why = fireLatest.why || 'alarm';
         var detail = fireDetail(fireLatest);
@@ -647,10 +850,10 @@
     var banner = $('banner');
     banner.classList.toggle('show', reasons.length > 0);
     var title = 'WARNING';
-    if (fireActive && floodCond) title = 'FIRE + FLASH FLOOD WARNING';
-    else if (fireActive) title = 'FIRE WARNING';
-    else if (floodCond) title = 'FLASH FLOOD WARNING';
-    else if (reasons.length) title = 'SENSOR LINK WARNING';
+    if (fireAlarm && floodAlarm) title = 'FIRE + FLASH FLOOD WARNING';
+    else if (fireAlarm) title = 'FIRE WARNING';
+    else if (floodAlarm) title = 'FLASH FLOOD WARNING';
+    else if (floodLinkAlarm || fireLinkAlarm) title = 'SENSOR LINK WARNING';
     $('bannerTitle').textContent = title;
     var reasonsEl = $('reasons');
     reasonsEl.textContent = '';
@@ -859,6 +1062,13 @@
         modeCtl.refresh();
       }
     }, 4000);
+  }
+
+  var closeAlarmButtons = document.querySelectorAll('[data-close-alarm]');
+  for (var ci = 0; ci < closeAlarmButtons.length; ci++) {
+    closeAlarmButtons[ci].addEventListener('click', function () {
+      dismissAlarm(this.getAttribute('data-close-alarm'));
+    });
   }
 
   poll();
