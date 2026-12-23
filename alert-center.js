@@ -112,8 +112,10 @@
     };
   }
 
-  function contactPath(group, id) {
-    return '/alertSystem/contacts/' + encodeURIComponent(group) + '/' + encodeURIComponent(id);
+  function contactPath(group, id, field) {
+    var path = '/alertSystem/contacts/' + encodeURIComponent(group) + '/' + encodeURIComponent(id);
+    if (field) path += '/' + field;
+    return path + '.json';
   }
 
   function validPhone(value) {
@@ -962,7 +964,7 @@
     if (!contact) return;
     var want = input.checked;
     input.disabled = true;
-    H.putJson(contactPath(group, id) + '/enabled', want).then(function () {
+    H.putJson(contactPath(group, id, 'enabled'), want).then(function () {
       contact.enabled = want;
       renderRecipients();
       toast((contact.name || 'Contact') + (want ? ' enabled.' : ' disabled.'), 'ok');
@@ -997,7 +999,7 @@
     var key = input.getAttribute('data-key');
     var want = input.checked;
     var bucket = kind === 'channel' ? state.center.settings.channels : state.center.settings.groups;
-    var path = '/alertSystem/settings/' + (kind === 'channel' ? 'channels' : 'groups') + '/' + encodeURIComponent(key);
+    var path = '/alertSystem/settings/' + (kind === 'channel' ? 'channels' : 'groups') + '/' + encodeURIComponent(key) + '.json';
     input.disabled = true;
     H.putJson(path, want).then(function () {
       bucket[key] = want;

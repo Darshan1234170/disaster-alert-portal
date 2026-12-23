@@ -40,7 +40,20 @@
     gap: 12px;
     margin-bottom: 16px;
   }
-  header h1 { font-size: 22px; letter-spacing: 1px; font-weight: 700; }
+  header h1 { font-size: 26px; letter-spacing: 1px; font-weight: 800; }
+  header .brand-ai {
+    display: inline-block;
+    margin-left: 7px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--green);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    vertical-align: middle;
+  }
+  header .title { font-size: 15px; font-weight: 700; letter-spacing: 0.6px; color: #e2e8f0; margin-top: 3px; }
   header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; }
   .chip {
@@ -118,10 +131,15 @@
   .zone.z2 { background: var(--yellow); color: #1a1a00; }
   .zone.z3 { background: var(--black); }
 
-  #fireCard { border-width: 3px; border-style: solid; border-color: var(--line); }
+  #envCard { border-width: 3px; border-style: solid; border-color: var(--black); }
+  #envCard.red    { border-color: var(--red); }
+  #envCard.yellow { border-color: var(--yellow); }
+  #envCard.black  { border-color: var(--black); }
+
+  #fireCard { border-width: 3px; border-style: solid; border-color: var(--black); }
   #fireCard.fire { border-color: var(--red); }
-  #fireCard.ok   { border-color: var(--green); }
-  #fireCard.off  { border-color: var(--line); }
+  #fireCard.ok   { border-color: var(--black); }
+  #fireCard.off  { border-color: var(--black); }
   #fireVal { font-size: 36px; }
   #fireVal.fire  { color: var(--red); }
   #fireVal.ok    { color: var(--green); }
@@ -318,7 +336,8 @@
 
 <header>
   <div>
-    <h1>UNIFIED DISASTER MONITOR</h1>
+    <h1>GARUDA <span class="brand-ai">AI</span></h1>
+    <div class="title">Unified Disaster Monitor System</div>
     <div class="sub">Flash flood: LoRa E22 &rarr; ESP32-S3 RX &rarr; Firebase &middot; Fire node: RFD868ux &rarr; bridge &rarr; Firebase</div>
   </div>
   <div class="chips">
@@ -365,7 +384,7 @@
     </div>
   </div>
 
-  <div class="card">
+  <div class="card" id="envCard">
     <div class="label">Flash flood &middot; Environment</div>
     <div class="value"><span id="tempVal">--</span><span class="unit">&deg;C</span></div>
     <div class="status-grid">
@@ -678,14 +697,19 @@
       ? rssi.toFixed(1) + ' dBm / ' + snr.toFixed(1) + ' dB'
       : '--';
     $('uptimeVal').textContent = rx ? fmtUptime(num(rx.uptime)) : '--';
+    var envCard = $('envCard');
+    envCard.className = 'card';
     if (!latest || d === null) {
       setV('floodStateVal', latest ? 'ERR' : 'NO DATA', 'warn');
     } else if (d < 10) {
       setV('floodStateVal', 'FLOOD', 'bad');
+      envCard.classList.add('red');
     } else if (d <= 20) {
       setV('floodStateVal', 'WATCH', 'warn');
+      envCard.classList.add('yellow');
     } else {
       setV('floodStateVal', 'SAFE', 'ok');
+      envCard.classList.add('black');
     }
 
     /* ---------- fire node card ---------- */
