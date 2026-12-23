@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05080f">
+<title>3D Satellite Map | Unified Disaster Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%230b1322'/%3E%3Cpath d='M24 9c4 5.5 9 9.6 9 16.2 0 5.3-4 9.3-9 9.3s-9-4-9-9.3c0-2.2.7-4.2 2-6 .3 2 1.3 3.5 2.8 4.2C19 18.6 20.6 13.9 24 9Z' fill='%23fb7185'/%3E%3Cpath d='M8 37c4 2.6 8 2.6 12 0s8-2.6 12 0 4.6 1.7 8 0' fill='none' stroke='%2322d3ee' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<style>
+:root{
+  --bg:#05080f; --panel:rgba(9,14,25,.86); --panel-solid:#0b1322; --border:rgba(148,163,184,.16);
+  --txt:#e8eef8; --muted:#8494ad; --dim:#5c6b83;
+  --acc:#22d3ee; --acc2:#a78bfa; --ok:#34d399; --warn:#fbbf24; --bad:#fb7185;
+  --fire:#fb7185; --flood:#22d3ee;
+  --radius:18px; --shadow:0 24px 64px -12px rgba(0,0,0,.72);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--txt);
+  font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body{overflow:hidden}
+button{font-family:inherit}
+#map{position:fixed;inset:0;background:radial-gradient(circle at 50% 42%,#0c1728 0%,#070b14 55%,#05080f 100%)}
+#map::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;
+  box-shadow:inset 0 0 150px rgba(0,0,0,.42)}
+.maplibregl-marker{z-index:600}
+.maplibregl-popup{z-index:700}
+.maplibregl-canvas{cursor:grab}
+.maplibregl-canvas:active{cursor:grabbing}
+.maplibregl-canvas:focus-visible{outline:3px solid #38bdf8;outline-offset:-3px}
+
+.brand{position:fixed;top:18px;left:18px;z-index:1000;display:flex;align-items:center;gap:11px;
+  text-decoration:none;color:var(--txt);text-shadow:0 1px 10px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.85);
+  max-width:calc(100vw - 190px)}
+.brand .logo{width:44px;height:44px;border-radius:50%;flex:none;background:#fff;padding:2px;
+  display:grid;place-items:center;overflow:hidden;
+  box-shadow:0 4px 18px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.18)}
+.brand .logo svg{width:100%;height:100%;display:block}
+.brand-text{display:flex;flex-direction:column;min-width:0}
+.bname{font-weight:800;letter-spacing:.13em;font-size:14.5px;line-height:1.1;white-space:nowrap}
+.bsub{color:#b6c3d8;font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;margin-top:4px;
+  white-space:nowrap;font-weight:600}
+.brand:focus-visible{outline:3px solid #a5f3fc;outline-offset:4px;border-radius:12px}
+
+.cloud-pill{position:fixed;top:18px;right:18px;z-index:1000;display:flex;align-items:center;gap:8px;
+  padding:8px 14px 8px 11px;border-radius:999px;background:var(--panel);border:1px solid var(--border);
+  backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
+  font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  box-shadow:0 10px 32px -10px rgba(0,0,0,.75);white-space:nowrap;max-width:calc(100vw - 24px)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--warn);
+  box-shadow:0 0 0 3px rgba(251,191,36,.15);transition:all .3s}
+.dot.live{background:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.18);animation:pulse 2.4s ease-in-out infinite}
+.dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(251,113,133,.2);animation:pulse 1.8s ease-in-out infinite}
+.dot.warn{background:var(--warn);box-shadow:0 0 0 3px rgba(251,191,36,.16)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(52,211,153,.16)}50%{box-shadow:0 0 0 7px rgba(52,211,153,.04)}}
+.cloud-pill:has(.dot.bad) .dot{animation-name:pulseBad}
+@keyframes pulseBad{0%,100%{box-shadow:0 0 0 3px rgba(251,113,133,.24)}50%{box-shadow:0 0 0 7px rgba(251,113,133,.05)}}
+
+.mode-pill{position:fixed;top:62px;right:18px;z-index:1000;display:inline-flex;align-items:center;gap:8px;
+  height:34px;padding:0 12px;border-radius:999px;background:var(--panel);border:1px solid rgba(34,211,238,.32);
+  color:#cbd5e1;backdrop-filter:blur(20px) saturate(140%);-webkit-backdrop-filter:blur(20px) saturate(140%);
+  font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  cursor:pointer;white-space:nowrap;box-shadow:0 10px 28px -12px rgba(0,0,0,.75);max-width:calc(100vw - 24px);
+  transition:border-color .15s,background .15s,color .15s,transform .15s}
+.mode-pill:hover{border-color:rgba(103,232,249,.7);color:#fff;transform:translateY(-1px)}
+.mode-pill:focus-visible{outline:3px solid #a5f3fc;outline-offset:2px}
+.mode-pill:disabled{opacity:.7;cursor:wait;transform:none}
+.mode-pill .dot{width:7px;height:7px;background:var(--acc);box-shadow:0 0 0 3px rgba(34,211,238,.16)}
+.mode-pill[data-mode="auto"]{border-color:rgba(251,191,36,.68);color:#fde68a;
+  background:linear-gradient(135deg,rgba(180,83,9,.52),rgba(136,19,55,.44));
+  box-shadow:0 0 0 1px rgba(251,191,36,.14),0 10px 28px -12px rgba(251,191,36,.55)}
+.mode-pill[data-mode="auto"] .dot{background:var(--warn);box-shadow:0 0 0 3px rgba(251,191,36,.2);animation:pulse 1.8s ease-in-out infinite}
+.mode-pill[data-mode="confirm"]{border-color:rgba(251,191,36,.95);color:#fff7ed;
+  background:linear-gradient(135deg,rgba(217,119,6,.72),rgba(159,18,57,.62));animation:confirmPulse .9s ease-in-out infinite}
+.mode-pill[data-mode="confirm"] .dot{background:#fff}
+.mode-pill[data-mode="busy"]{opacity:.68}
+@keyframes confirmPulse{0%,100%{box-shadow:0 0 0 0 rgba(251,191,36,.42)}50%{box-shadow:0 0 0 9px rgba(251,191,36,0)}}
+
+.navrow{position:fixed;left:18px;bottom:26px;z-index:1000;display:flex;gap:8px;align-items:center;
+  max-width:calc(100vw - 36px)}
+.navbtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:42px;padding:0 17px;
+  border-radius:12px;border:1px solid var(--border);background:var(--panel);color:#f1f5f9;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;
+  box-shadow:0 10px 28px -10px rgba(0,0,0,.8);cursor:pointer;white-space:nowrap;
+  transition:transform .15s,border-color .15s,background .15s,color .15s}
+.navbtn:hover{background:rgba(15,23,42,.94);border-color:rgba(148,163,184,.36);transform:translateY(-1px)}
+.navbtn:active{transform:translateY(0)}
+.navbtn.active{color:#a5f3fc;border-color:rgba(34,211,238,.55);background:rgba(8,145,178,.24)}
+.navbtn:focus-visible,.action:focus-visible,.icon-btn:focus-visible,.pop-x:focus-visible,.drawer-x:focus-visible,.s-mapbtn:focus-visible{
+  outline:3px solid #a5f3fc;outline-offset:2px}
+
+.controls{position:fixed;right:18px;bottom:26px;z-index:1000;display:flex;flex-direction:column;
+  align-items:flex-end;gap:8px;max-height:calc(100dvh - 96px)}
+.control-row{display:flex;gap:8px}
+.icon-btn{width:44px;height:44px;border-radius:13px;background:var(--panel);border:1px solid var(--border);
+  color:#e2e8f0;display:grid;place-items:center;cursor:pointer;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 10px 28px -10px rgba(0,0,0,.8);font-size:23px;line-height:1;font-weight:500;
+  transition:transform .15s,border-color .15s,background .15s,color .15s;padding:0}
+.icon-btn:hover{background:rgba(15,23,42,.94);border-color:rgba(148,163,184,.36);color:#fff;transform:translateY(-1px)}
+.icon-btn:active{transform:translateY(0)}
+.icon-btn svg{width:20px;height:20px;display:block}
+.zoom-row .icon-btn{font-size:22px;padding-bottom:3px}
+.action{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;min-width:148px;
+  padding:0 16px;border-radius:13px;background:var(--panel);border:1px solid var(--border);color:#f1f5f9;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;line-height:1.1;
+  box-shadow:0 10px 28px -10px rgba(0,0,0,.8);cursor:pointer;white-space:nowrap;
+  transition:transform .15s,border-color .15s,background .15s,color .15s,box-shadow .15s}
+.action:hover{background:rgba(15,23,42,.94);border-color:rgba(148,163,184,.36);transform:translateY(-1px)}
+.action:active{transform:translateY(0)}
+.action.active,.action.selected{color:#a5f3fc;border-color:rgba(34,211,238,.65);
+  background:linear-gradient(135deg,rgba(8,145,178,.36),rgba(13,148,136,.22));
+  box-shadow:0 0 0 1px rgba(34,211,238,.16),0 12px 34px -12px rgba(34,211,238,.55)}
+.site-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--c);box-shadow:0 0 9px var(--c)}
+.action.fire{--c:#fb7185}
+.action.flood{--c:#22d3ee}
+
+.node-marker{display:flex;flex-direction:column;align-items:center;gap:2px;
+  margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;
+  width:56px;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-appearance:none;appearance:none}
+.node-marker.fire{--c:#fb7185;--pill:#dc2626;--glow:rgba(251,113,133,.55)}
+.node-marker.flood{--c:#22d3ee;--pill:#0891b2;--glow:rgba(34,211,238,.55)}
+.node-marker .call{height:17px;padding:0 7px;border-radius:999px;background:var(--pill);color:#fff;
+  font:800 8.5px/17px system-ui,sans-serif;letter-spacing:.08em;text-align:center;white-space:nowrap;
+  border:1.5px solid rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.65);z-index:2}
+.node-marker .glyph-wrap{position:relative;width:40px;height:40px;border-radius:50%;
+  display:grid;place-items:center;background:#0b1322;border:2px solid var(--c);
+  box-shadow:0 4px 14px rgba(0,0,0,.65),0 0 16px var(--glow);transition:transform .2s,border-color .2s,box-shadow .2s}
+.node-marker .glyph{font-size:20px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+.node-marker .pulse{position:absolute;inset:-5px;border-radius:50%;border:2px solid var(--c);opacity:0;pointer-events:none}
+.node-marker.active .pulse{animation:nodePulse 1.7s ease-out infinite}
+@keyframes nodePulse{0%{transform:scale(.9);opacity:.75}100%{transform:scale(1.85);opacity:0}}
+.node-marker:hover .glyph-wrap{transform:translateY(-2px) scale(1.05);box-shadow:0 7px 18px rgba(0,0,0,.7),0 0 22px var(--glow)}
+.node-marker.selected .glyph-wrap{transform:scale(1.1);border-color:#fff;
+  box-shadow:0 0 0 3px rgba(255,255,255,.26),0 8px 20px rgba(0,0,0,.7),0 0 26px var(--glow)}
+.node-marker.stale .call{background:#64748b}
+.node-marker.stale .glyph-wrap{filter:grayscale(.85);opacity:.86;box-shadow:0 4px 14px rgba(0,0,0,.65)}
+.node-marker:focus-visible{outline:none}
+.node-marker:focus-visible .glyph-wrap{outline:3px solid #a5f3fc;outline-offset:3px}
+
+.site-popup .maplibregl-popup-content{background:var(--panel-solid);color:var(--txt);
+  border:1px solid rgba(148,163,184,.22);border-radius:14px;
+  box-shadow:0 24px 64px -12px rgba(0,0,0,.82),0 0 0 1px rgba(0,0,0,.3);
+  padding:13px 15px 12px;min-width:232px;font-family:inherit}
+.site-popup .maplibregl-popup-tip{border-top-color:var(--panel-solid);border-bottom-color:var(--panel-solid);
+  border-left-color:var(--panel-solid);border-right-color:var(--panel-solid)}
+.site-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--panel-solid)}
+.pop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:9px}
+.pop-title{font-size:10.5px;font-weight:800;letter-spacing:.12em;color:#67e8f9;line-height:1.35;
+  text-transform:uppercase;padding-top:2px}
+.pop-x{flex:none;width:26px;height:26px;margin:-2px -3px 0 0;border-radius:8px;border:1.5px solid rgba(148,163,184,.55);
+  background:transparent;color:#cbd5e1;font-size:17px;line-height:1;font-weight:500;
+  display:grid;place-items:center;cursor:pointer;padding:0;transition:border-color .15s,color .15s,background .15s}
+.pop-x:hover{border-color:#67e8f9;color:#fff;background:rgba(255,255,255,.07)}
+.pop-rows{display:flex;flex-direction:column;gap:5px}
+.pop-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;font-size:12px;line-height:1.35}
+.pop-row span{color:var(--muted);flex:none}
+.pop-row b{font-weight:700;color:#f1f5f9;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pop-row b.is-bad{color:var(--bad)}
+.pop-row b.is-warn{color:var(--warn)}
+.pop-row b.is-ok{color:var(--ok)}
+.pop-row b.is-mute{color:var(--muted)}
+
+.drawer{position:fixed;top:86px;left:18px;z-index:1100;width:min(342px,calc(100vw - 36px));
+  max-height:calc(100dvh - 190px);overflow:auto;overscroll-behavior:contain;
+  background:rgba(9,14,25,.93);backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);
+  border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);
+  padding:13px;display:flex;flex-direction:column;gap:10px;
+  scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.32) transparent}
+.drawer[hidden]{display:none}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:1px 4px 0}
+.drawer-title{font-size:11px;font-weight:800;letter-spacing:.16em;color:#e2e8f0}
+.drawer-sub{font-size:9px;color:var(--dim);letter-spacing:.09em;text-transform:uppercase;margin-top:2px;font-weight:600}
+.drawer-x{width:30px;height:30px;border-radius:9px;border:1px solid var(--border);background:rgba(255,255,255,.04);
+  color:var(--muted);font-size:19px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0;flex:none;
+  transition:color .15s,border-color .15s,background .15s}
+.drawer-x:hover{color:#fff;border-color:rgba(148,163,184,.5);background:rgba(255,255,255,.08)}
+.sensor-card{--c:#94a3b8;--soft:rgba(148,163,184,.12);--edge:rgba(148,163,184,.3);position:relative;
+  border:1px solid rgba(148,163,184,.12);border-radius:14px;padding:12px 12px 11px 14px;
+  background:rgba(255,255,255,.03);overflow:hidden}
+.sensor-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c);opacity:.9}
+.sensor-card[data-kind=fire]{--c:var(--fire);--soft:rgba(251,113,133,.11);--edge:rgba(251,113,133,.34)}
+.sensor-card[data-kind=flood]{--c:var(--flood);--soft:rgba(34,211,238,.11);--edge:rgba(34,211,238,.34)}
+.sensor-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+.sensor-ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;
+  background:var(--soft);border:1px solid var(--edge);font-size:16px;line-height:1}
+.sensor-name{font-size:10.5px;font-weight:800;letter-spacing:.13em;color:#f1f5f9;line-height:1.2}
+.sensor-call{font-size:9px;color:var(--dim);letter-spacing:.09em;margin-top:2px;font-weight:600;font-variant-numeric:tabular-nums}
+.s-status{padding:7px 9px;border-radius:9px;font-size:10.5px;font-weight:800;letter-spacing:.08em;
+  text-align:center;text-transform:uppercase;margin-bottom:7px;
+  background:rgba(148,163,184,.1);border:1px solid rgba(148,163,184,.2);color:#cbd5e1;
+  transition:background .2s,color .2s,border-color .2s}
+.s-status[data-tone=bad]{background:rgba(251,113,133,.15);border-color:rgba(251,113,133,.45);color:#fecdd3}
+.s-status[data-tone=warn]{background:rgba(251,191,36,.13);border-color:rgba(251,191,36,.4);color:#fde68a}
+.s-status[data-tone=ok]{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.38);color:#a7f3d0}
+.s-status[data-tone=off]{background:rgba(100,116,139,.1);border-color:rgba(100,116,139,.25);color:#94a3b8}
+.s-note{font-size:10px;line-height:1.45;color:#93a4bf;margin:0 0 8px}
+.s-note:empty{display:none}
+.s-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0}
+.s-grid>div{min-width:0;background:rgba(255,255,255,.032);border:1px solid rgba(255,255,255,.05);
+  border-radius:9px;padding:7px 8px}
+.s-grid dt{font-size:8px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-grid dd{margin:2px 0 0;font-size:11.5px;font-weight:700;line-height:1.35;color:#f1f5f9;
+  overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.s-grid dd.bad{color:var(--bad)}
+.s-grid dd.warn{color:var(--warn)}
+.s-grid dd.mute{color:var(--muted)}
+.s-mapbtn{width:100%;height:35px;margin-top:9px;border-radius:10px;border:1px solid rgba(34,211,238,.35);
+  background:rgba(34,211,238,.08);color:#a5f3fc;font-size:10px;font-weight:800;letter-spacing:.12em;
+  text-transform:uppercase;cursor:pointer;transition:background .15s,border-color .15s}
+.s-mapbtn:hover{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.65)}
+
+.attribution{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:900;
+  max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  padding:2px 8px;border-radius:6px;background:rgba(5,8,15,.62);border:1px solid rgba(148,163,184,.1);
+  color:rgba(203,213,225,.74);font-size:9px;letter-spacing:.02em;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.attribution a{color:#93c5fd;text-decoration:none}
+.attribution a:hover{text-decoration:underline}
+
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%) translateY(8px);z-index:2000;
+  max-width:calc(100vw - 32px);padding:9px 16px;border-radius:10px;background:#101828;
+  border:1px solid var(--border);color:var(--txt);font-size:11.5px;font-weight:700;letter-spacing:.04em;
+  box-shadow:var(--shadow);opacity:0;pointer-events:none;text-align:center;
+  transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.loader{position:fixed;inset:0;z-index:1500;display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(circle at 50% 42%,#0c1728 0%,#070b14 55%,#05080f 100%);
+  transition:opacity .45s ease,visibility .45s ease}
+.loader.off{opacity:0;visibility:hidden}
+.loader-box{display:flex;align-items:center;gap:10px;padding:11px 18px;border-radius:999px;
+  background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow);
+  font-size:10.5px;font-weight:800;letter-spacing:.14em;color:#cbd5e1}
+.spinner{width:14px;height:14px;border-radius:50%;border:2px solid rgba(148,163,184,.25);
+  border-top-color:var(--acc);animation:spin .9s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.fatal{position:fixed;inset:0;z-index:1800;display:grid;place-items:center;padding:20px;
+  background:rgba(5,8,15,.9);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.fatal[hidden]{display:none}
+.fatal{grid-template-columns:minmax(0,1fr)}
+.fatal-box{width:min(390px,100%);min-width:0;padding:22px;border-radius:var(--radius);background:var(--panel-solid);
+  border:1px solid var(--border);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:9px;text-align:center}
+.fatal-box b{font-size:12px;letter-spacing:.14em;color:#fecdd3}
+.fatal-box span{font-size:12px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.fatal-box a{display:inline-flex;align-items:center;justify-content:center;height:42px;margin-top:6px;
+  border-radius:11px;background:linear-gradient(135deg,#0891b2,#059669);color:#fff;text-decoration:none;
+  font-size:11px;font-weight:800;letter-spacing:.1em}
+
+@media (max-width:720px){
+  .brand{top:12px;left:12px;gap:9px;max-width:calc(100vw - 150px)}
+  .brand .logo{width:38px;height:38px}
+  .bname{font-size:12.5px;letter-spacing:.1em}
+  .bsub{font-size:8.5px;letter-spacing:.07em;margin-top:3px}
+  .cloud-pill{top:12px;right:12px;padding:8px 12px 8px 10px;font-size:10px;gap:7px}
+  .mode-pill{top:54px;right:12px;height:32px;padding:0 10px;font-size:9px;gap:7px}
+  .navrow{left:12px;bottom:24px;gap:7px}
+  .navbtn{height:40px;padding:0 14px;font-size:10.5px;border-radius:12px}
+  .controls{right:12px;bottom:78px;gap:7px}
+  .icon-btn{width:40px;height:40px;border-radius:12px}
+  .action{height:41px;min-width:136px;padding:0 13px;font-size:10.5px;border-radius:12px}
+  .zoom-row{display:none}
+  .drawer{top:74px;left:12px;width:calc(100vw - 24px);max-height:min(58dvh,calc(100dvh - 160px));padding:12px}
+  .toast{bottom:82px}
+  .attribution{font-size:8.5px;bottom:5px;padding:2px 6px}
+}
+@media (max-width:460px){
+  .bsub{display:none}
+  .brand .logo{width:36px;height:36px}
+  .bname{font-size:11.5px;letter-spacing:.08em}
+  .cloud-pill{font-size:9.5px;padding:7px 10px 7px 8px;gap:6px;letter-spacing:.07em}
+  .mode-pill{top:50px;height:30px;font-size:8.5px;padding:0 9px;gap:6px;letter-spacing:.06em}
+  .navbtn{padding:0 12px;font-size:10px}
+  .action{min-width:126px;padding:0 11px;font-size:10px;letter-spacing:.08em}
+  .pop-title{font-size:10px}
+}
+@media (max-width:360px){
+  .brand .logo{width:32px;height:32px}
+  .bname{font-size:10px;letter-spacing:.06em}
+  .cloud-pill{font-size:8.5px;letter-spacing:.04em;padding:7px 8px 7px 7px}
+  .action{min-width:116px;font-size:9.5px}
+  .navbtn{padding:0 10px;font-size:9.5px}
+}
+@media (max-width:339px){
+  .brand{gap:0}
+  .brand-text{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+}
+@media (max-height:660px){
+  .brand{top:12px;left:12px}
+  .cloud-pill{top:12px;right:12px}
+  .mode-pill{top:52px}
+  .controls{gap:6px;bottom:76px}
+  .action{height:37px;font-size:10px;min-width:134px}
+  .icon-btn{width:37px;height:37px;border-radius:11px}
+  .zoom-row{display:none}
+  .navbtn{height:37px}
+  .drawer{top:66px;max-height:calc(100dvh - 150px)}
+  .toast{bottom:76px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;
+    transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div id="map" role="region" aria-label="3D satellite map of fire and flood sensor nodes"></div>
+
+<a class="brand" href="index.html" title="Back to disaster dashboard">
+  <span class="logo" aria-hidden="true">
+    <svg viewBox="0 0 48 48" role="img">
+      <defs>
+        <linearGradient id="emblem-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#101d33"/>
+          <stop offset="1" stop-color="#062d3f"/>
+        </linearGradient>
+      </defs>
+      <circle cx="24" cy="24" r="23" fill="url(#emblem-bg)"/>
+      <path d="M24 9c4.2 5.4 9.2 9.8 9.2 16.5 0 5.4-4.1 9.4-9.2 9.4s-9.2-4-9.2-9.4c0-2.3.8-4.4 2.1-6.2.3 2 1.3 3.6 2.8 4.3C19.1 18.8 20.7 14.1 24 9Z" fill="#fb7185"/>
+      <path d="M24 21.7c2.2 2.5 4.6 4.7 4.6 8 0 2.6-2.1 4.6-4.6 4.6s-4.6-2-4.6-4.6c0-3.3 2.4-5.5 4.6-8Z" fill="#fbbf24"/>
+      <path d="M8 37.2c4 2.6 8 2.6 12 0s8-2.6 12 0 4.6 1.7 8 0" fill="none" stroke="#22d3ee" stroke-width="2.7" stroke-linecap="round"/>
+      <path d="M9 41c3.5 2.2 7 2.2 10.5 0s7-2.2 10.5 0 6 1.5 9 0" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+    </svg>
+  </span>
+  <span class="brand-text">
+    <span class="bname">DISASTER MONITOR</span>
+    <span class="bsub">UNIFIED · FIRE + FLOOD · LIVE CLOUD</span>
+  </span>
+</a>
+
+<div class="cloud-pill" id="cloudPill" role="status" aria-live="polite" title="Connecting to Firebase">
+  <span class="dot warn" id="cloudDot" aria-hidden="true"></span>
+  <span id="cloudText">CLOUD · CONNECTING</span>
+</div>
+
+<button class="mode-pill" id="mapModePill" type="button" aria-pressed="false" title="Dispatch mode">
+  <span class="dot" aria-hidden="true"></span>
+  <span data-mode-label>MANUAL MODE</span>
+</button>
+
+<div class="navrow" aria-label="Page navigation">
+  <a class="navbtn" href="index.html">DASHBOARD</a>
+  <a class="navbtn" href="alert-center.html">ALERTS</a>
+  <button class="navbtn" type="button" id="sensorsBtn" aria-expanded="false" aria-controls="sensorsPanel">SENSORS</button>
+</div>
+
+<div class="controls" aria-label="Map controls">
+  <div class="control-row zoom-row">
+    <button class="icon-btn" type="button" id="zoomOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
+    <button class="icon-btn" type="button" id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+  </div>
+  <div class="control-row rotate-row">
+    <button class="icon-btn" type="button" id="rotateLeft" title="Rotate map left" aria-label="Rotate map left">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <button class="icon-btn" type="button" id="rotateRight" title="Rotate map right" aria-label="Rotate map right">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+    </button>
+  </div>
+  <button class="action fire" type="button" id="fireBtn" aria-label="Focus fire sensor node"><span class="site-dot" aria-hidden="true"></span>FIRE SITE</button>
+  <button class="action flood" type="button" id="floodBtn" aria-label="Focus flood sensor node"><span class="site-dot" aria-hidden="true"></span>FLOOD SITE</button>
+  <button class="action" type="button" id="alertCamBtn" aria-pressed="false">ALERT CAM</button>
+  <button class="action" type="button" id="pitchBtn" aria-pressed="true">PITCH 60°</button>
+  <button class="action" type="button" id="northBtn">NORTH UP</button>
+</div>
+
+<section class="drawer" id="sensorsPanel" aria-label="Sensor telemetry" hidden>
+  <div class="drawer-head">
+    <div>
+      <div class="drawer-title">SENSOR TELEMETRY</div>
+      <div class="drawer-sub">Firebase RTDB · refresh 1 s</div>
+    </div>
+    <button class="drawer-x" type="button" id="drawerClose" aria-label="Close sensor telemetry">&times;</button>
+  </div>
+  <div id="cards"></div>
+</section>
+
+<div class="attribution">
+  <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy;
+  <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>
+  Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OSM</a>
+  &middot; Imagery &copy; Esri
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="loader" id="loader">
+  <div class="loader-box"><span class="spinner" aria-hidden="true"></span><span>LOADING 3D SATELLITE</span></div>
+</div>
+
+<div class="fatal" id="fatal" hidden>
+  <div class="fatal-box">
+    <b>3D MAP UNAVAILABLE</b>
+    <span id="fatalText">The 3D satellite map could not start in this browser.</span>
+    <a href="index.html">RETURN TO DASHBOARD</a>
+  </div>
+</div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="alert-common.js"></script>
+<script>
+'use strict';
+const CFG = {
+  base: 'https://scuba-5c480-default-rtdb.asia-southeast1.firebasedatabase.app',
+  pollMs: 1000, timeoutMs: 4000,
+  fireFresh: 8, txFresh: 3.5, rxFresh: 4,
+  floodCm: 10, watchCm: 20,
+  co2High: 3000, warmMs: 180000,
+  zoom: 17.5, radiusM: 150
+};
+const SITES = {
+  fire:  {name:'Fire',  node:'FIRE NODE',  call:'FIRE-01',  icon:'🔥', color:'#fb7185', rootColor:'#dc2626', at:[28.034812455213153, 82.4885765517654]},
+  flood: {name:'Flood', node:'FLOOD NODE', call:'FLOOD-01', icon:'🌊', color:'#22d3ee', rootColor:'#0891b2', at:[28.04615884238348, 82.5046349119173]}
+};
+const FIELDS = {
+  fire: [['co2','CO2',1],['temp','Temperature',1],['press','Air pressure',1],['mq','MQ-2 Rs/R0',1],['heat','Heat switch',1],['time','Last sample',1],['mqraw','MQ-2 mV / raw'],['hum','Humidity'],['node','Node id / seq'],['why','Alarm reason']],
+  flood: [['level','Water level',1],['temp','Temperature',1],['press','Pressure',1],['ack','ACK',1],['time','Last sample',1],['radio','LoRa RSSI / SNR'],['up','Flood RX uptime']]
+};
+const POPUP_ROWS = {
+  fire: [['status','Status'],['co2','CO₂'],['temp','Temperature'],['heat','Heat switch'],['time','Updated']],
+  flood: [['status','Status'],['level','Water level'],['ack','ACK'],['temp','Temperature'],['time','Updated']]
+};
+const SATELLITE_TILES = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const OPENMAPTILES = 'https://tiles.openfreemap.org/planet';
+
+const data = {fire:{}, flood:{}}, ok = {fire:null, flood:null}, busy = {}, seen = {};
+const $ = id => document.getElementById(id);
+const num = v => (v === null || v === undefined || v === '' || typeof v === 'boolean' || !Number.isFinite(Number(v))) ? null : Number(v);
+const fmt = (v, digits, unit='') => num(v) === null ? '--' : (num(v).toFixed(digits) + ' ' + unit).trim();
+const txt = v => (v === null || v === undefined || v === '') ? '--' : String(v);
+const el = (tag, cls='', text='') => Object.assign(document.createElement(tag), {className:cls, textContent:text});
+const lngLat = kind => [SITES[kind].at[1], SITES[kind].at[0]];
+
+function fresh(key, ts, limit) {
+  const t = num(ts);
+  if (t === null) return false;
+  const s = seen[key] || (seen[key] = {ts:t, at:null});
+  if (s.ts !== t) { s.ts = t; s.at = performance.now(); }
+  const age = s.at === null ? Date.now()/1000 - t : (performance.now() - s.at)/1000;
+  return age >= -5 && age <= limit;
+}
+
+function when(ts) {
+  const t = num(ts);
+  if (!t) return '--';
+  const a = Math.max(0, Math.round(Date.now()/1000 - t));
+  const ago = a < 60 ? a+' s' : a < 3600 ? Math.floor(a/60)+' min' : a < 86400 ? Math.floor(a/3600)+' h' : Math.floor(a/86400)+' d';
+  return new Date(t*1000).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', second:'2-digit'}) + ' (' + ago + ' ago)';
+}
+
+function ago(ts) {
+  const t = num(ts);
+  if (!t) return '--';
+  const s = Math.max(0, Math.round(Date.now()/1000 - t));
+  return s < 60 ? s+' s ago' : s < 3600 ? Math.floor(s/60)+' min ago' : s < 86400 ? Math.floor(s/3600)+' h ago' : Math.floor(s/86400)+' d ago';
+}
+
+function fireModel() {
+  const d = data.fire, s = d.latest || {}, ts = s.ts ?? d.rx?.ts;
+  const live = !!d.latest && fresh('fire', ts, CFG.fireFresh);
+  const active = live && s.fire === true;
+  const ppm = num(s.co2_ppm), up = num(s.up_ms), pin = num(s.heat_pin);
+  const warming = s.co2_ready === false || (up !== null && up < CFG.warmMs);
+  const reading = fmt(ppm, 0, 'ppm');
+  let co2 = [reading, ''];
+  if (s.co2_fault === true) co2 = ['FAULT: ' + reading, 'warn'];
+  else if (s.co2_warn === true || (!warming && ppm !== null && ppm >= CFG.co2High)) co2 = ['HIGH: ' + reading, 'bad'];
+  else if (warming) co2 = ['WARMING: ' + reading, 'mute'];
+  else if (ppm === null) co2 = ['NO DATA', 'mute'];
+  return {
+    live, active, ts,
+    state: active ? 'FIRE DETECTED' : live ? 'NO FIRE' : 'STALE / OFFLINE',
+    tag: active ? 'FIRE' : live ? 'NO FIRE' : 'OFFLINE',
+    tone: active ? 'bad' : live ? 'ok' : 'off',
+    note: live ? '' : d.latest ? 'Showing last known values' : 'NO DATA',
+    values: {
+      co2,
+      temp: [fmt(s.temp_c, 1, '°C')],
+      press: [fmt(s.pressure_hpa, 1, 'hPa')],
+      mq: s.smoke_ready === false ? ['WARMING', 'mute'] : [fmt(s.smoke_ratio, 2)],
+      mqraw: [fmt(s.smoke_mv, 0, 'mV') + ' / ' + fmt(s.smoke_raw, 0)],
+      heat: (s.heat === true || pin === 0) ? ['SHORTED', 'bad'] : pin === 1 ? ['OPEN'] : ['--', 'mute'],
+      hum: [fmt(s.humidity, 0, '%')],
+      node: [txt(s.id) + ' / ' + txt(s.seq)],
+      why: [txt(s.why)]
+    }
+  };
+}
+
+function floodModel() {
+  const d = data.flood, s = d.latest || {}, rx = d.rx || {};
+  const tx = !!d.latest && fresh('tx', s.ts, CFG.txFresh);
+  const heartbeat = fresh('rx', rx.ts, CFG.rxFresh);
+  const D = num(s.D), live = tx && D !== null;
+  const active = live && D < CFG.floodCm;
+  const watch = live && !active && D <= CFG.watchCm;
+  return {
+    live, active, ts: s.ts,
+    state: active ? 'FLOOD DETECTED' : watch ? 'WATCH' : live ? 'SAFE' : 'STALE / OFFLINE',
+    tag: active ? 'FLOOD' : watch ? 'WATCH' : live ? 'SAFE' : 'OFFLINE',
+    tone: active ? 'bad' : watch ? 'warn' : live ? 'ok' : 'off',
+    note: !d.latest ? 'NO DATA' : !live ? (heartbeat ? 'No fresh sensor data. ' : 'Receiver offline. ') + 'Showing last known values' : heartbeat ? '' : 'Receiver heartbeat lost',
+    values: {
+      level: [fmt(D, 1, 'cm'), active ? 'bad' : watch ? 'warn' : ''],
+      temp: [fmt(s.T, 1, '°C')],
+      press: [fmt(s.P, 1, 'hPa')],
+      ack: [typeof s.ack === 'boolean' ? (s.ack ? 'YES' : 'NO') : txt(s.ack)],
+      radio: [fmt(s.rssi, 0, 'dBm') + ' / ' + fmt(s.snr, 1, 'dB')],
+      up: [fmt(rx.uptime, 0, 's')]
+    }
+  };
+}
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove('on'), 2200);
+}
+
+const models = {}, panels = {}, popups = {};
+function makeCard(kind) {
+  const S = SITES[kind];
+  const card = el('article', 'sensor-card');
+  card.dataset.kind = kind;
+  const head = el('div', 'sensor-head');
+  const ico = el('span', 'sensor-ico', S.icon);
+  ico.setAttribute('aria-hidden', 'true');
+  const meta = el('div', 'sensor-meta');
+  const name = el('div', 'sensor-name', S.node);
+  const call = el('div', 'sensor-call', 'CALL SIGN ' + S.call);
+  meta.append(name, call);
+  head.append(ico, meta);
+  const status = el('div', 's-status', 'WAITING');
+  status.dataset.tone = 'off';
+  const note = el('p', 's-note', '');
+  const dl = el('dl', 's-grid');
+  const out = {};
+  for (const [key, label] of FIELDS[kind]) {
+    const cell = el('div');
+    const dt = el('dt', '', label);
+    const dd = el('dd', '', '--');
+    cell.append(dt, dd);
+    dl.append(cell);
+    out[key] = {dt, dd, label};
+  }
+  const mapBtn = el('button', 's-mapbtn', 'SHOW ON 3D MAP');
+  mapBtn.type = 'button';
+  mapBtn.addEventListener('click', () => {
+    focusSite(kind);
+    if (window.matchMedia('(max-width:720px)').matches) setDrawer(false);
+  });
+  card.append(head, status, note, dl, mapBtn);
+  $('cards').append(card);
+  return {card, status, note, out};
+}
+
+function buildPopup(kind) {
+  const S = SITES[kind];
+  const root = el('div', 'pop');
+  const head = el('div', 'pop-head');
+  const title = el('span', 'pop-title', S.node + ' · CALL SIGN ' + S.call);
+  const x = el('button', 'pop-x', '×');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close ' + S.name + ' details');
+  head.append(title, x);
+  const rows = el('div', 'pop-rows');
+  const out = {};
+  for (const [key, label] of POPUP_ROWS[kind]) {
+    const row = el('div', 'pop-row');
+    const k = el('span', '', label);
+    const v = el('b', '', '--');
+    row.append(k, v);
+    rows.append(row);
+    out[key] = v;
+  }
+  root.append(head, rows);
+  x.addEventListener('click', ev => { ev.stopPropagation(); closePopup(); });
+  return {root, out};
+}
+
+function circlePolygon(lat, lon, radiusM, steps = 48) {
+  const coords = [];
+  const dLat = radiusM / 111320;
+  const dLon = radiusM / (111320 * Math.cos(lat * Math.PI / 180));
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    coords.push([lon + Math.cos(a) * dLon, lat + Math.sin(a) * dLat]);
+  }
+  return {type:'Polygon', coordinates:[coords]};
+}
+
+function areaData(source) {
+  const m = source || models;
+  const features = [];
+  for (const kind in SITES) {
+    const S = SITES[kind], md = m[kind] || {};
+    features.push({
+      type:'Feature',
+      properties:{kind, active:md.active === true, live:md.live === true},
+      geometry:circlePolygon(S.at[0], S.at[1], CFG.radiusM)
+    });
+  }
+  return {type:'FeatureCollection', features};
+}
+
+let map = null, mapReady = false, mapPopup = null, popupKind = null, selectedKind = null;
+let alertCam = false, lastAlertKind = null;
+
+function buildStyle() {
+  return {
+    version: 8,
+    sources: {
+      'satellite': {
+        type:'raster', tiles:[SATELLITE_TILES], tileSize:256, maxzoom:17,
+        attribution:'Imagery © Esri, Maxar, Earthstar Geographics'
+      },
+      'openmaptiles': {type:'vector', url:OPENMAPTILES},
+      'site-areas': {type:'geojson', data:areaData()}
+    },
+    layers: [
+      {id:'background', type:'background', paint:{'background-color':'#0a0f1a'}},
+      {
+        id:'satellite', type:'raster', source:'satellite',
+        paint:{'raster-opacity':1,'raster-fade-duration':180,'raster-contrast':0.04,'raster-saturation':0.04}
+      },
+      {
+        id:'site-area-fill', type:'fill', source:'site-areas',
+        paint:{
+          'fill-color':['match',['get','kind'],'fire','#fb7185','flood','#22d3ee','#94a3b8'],
+          'fill-opacity':['case',['get','active'],0.2,['!',['get','live']],0.015,0.07]
+        }
+      },
+      {
+        id:'site-area-line', type:'line', source:'site-areas',
+        layout:{'line-cap':'round','line-join':'round'},
+        paint:{
+          'line-color':['case',['get','live'],['match',['get','kind'],'fire','#fb7185','flood','#22d3ee','#94a3b8'],'#94a3b8'],
+          'line-opacity':['case',['get','active'],0.95,0.55],
+          'line-width':['case',['get','active'],2.2,1.2]
+        }
+      },
+      {
+        id:'roads', type:'line', source:'openmaptiles', 'source-layer':'transportation', minzoom:14,
+        filter:['match',['get','class'],'motorway',true,'trunk',true,'primary',true,'secondary',true,'tertiary',true,'minor',true,'service',true,false],
+        layout:{'line-cap':'round','line-join':'round'},
+        paint:{
+          'line-color':'#f8fafc',
+          'line-opacity':['interpolate',['linear'],['zoom'],14,0.04,16,0.12,18,0.22],
+          'line-width':['interpolate',['linear'],['zoom'],14,0.35,17,1,19,2.1]
+        }
+      },
+      {
+        id:'buildings', type:'fill-extrusion', source:'openmaptiles', 'source-layer':'building', minzoom:14,
+        filter:['!=',['get','hide_3d'],true],
+        paint:{
+          'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],0],0,'#94a3b8',15,'#cbd5e1',50,'#f1f5f9'],
+          'fill-extrusion-height':['coalesce',['get','render_height'],6],
+          'fill-extrusion-base':['coalesce',['get','render_min_height'],0],
+          'fill-extrusion-opacity':0.56,
+          'fill-extrusion-vertical-gradient':true
+        }
+      }
+    ]
+  };
+}
+
+function createMarkers() {
+  for (const kind in SITES) {
+    const S = SITES[kind];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'node-marker ' + kind;
+    btn.innerHTML = '<span class="call">' + S.call + '</span><span class="glyph-wrap"><span class="pulse"></span><span class="glyph">' + S.icon + '</span></span>';
+    btn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      openPopup(kind);
+    });
+    S.markerEl = btn;
+    S.marker = new maplibregl.Marker({element:btn, anchor:'bottom'})
+      .setLngLat(lngLat(kind))
+      .addTo(map);
+  }
+}
+
+function hideLoader() {
+  $('loader').classList.add('off');
+}
+
+function showFatal(message) {
+  hideLoader();
+  $('fatalText').textContent = message;
+  $('fatal').hidden = false;
+}
+
+function initMap() {
+  try {
+    if (!window.maplibregl) throw new Error('The local MapLibre library did not load.');
+    if (typeof maplibregl.supported === 'function' && !maplibregl.supported()) throw new Error('WebGL 2 is not available in this browser.');
+    map = new maplibregl.Map({
+      container:'map',
+      style:buildStyle(),
+      center:[82.4966, 28.0405],
+      zoom:14.8,
+      pitch:60,
+      bearing:-8,
+      attributionControl:false,
+      maxPitch:72,
+      minZoom:5,
+      maxZoom:19,
+      antialias:true,
+      fadeDuration:150,
+      dragRotate:true,
+      pitchWithRotate:true,
+      touchPitch:true
+    });
+
+    createMarkers();
+
+    mapPopup = new maplibregl.Popup({
+      closeButton:false,
+      closeOnClick:false,
+      className:'site-popup',
+      maxWidth:'310px',
+      offset:[0,-62],
+      anchor:'bottom'
+    });
+
+    map.on('click', () => { if (popupKind) closePopup(); });
+    map.on('error', ev => {
+      const msg = ev && ev.error && ev.error.message ? ev.error.message : '';
+      if (msg) console.warn('Map layer warning:', msg);
+    });
+    map.on('move', syncView);
+
+    let readyDone = false;
+    const onMapReady = () => {
+      if (readyDone) return;
+      readyDone = true;
+      const bounds = new maplibregl.LngLatBounds(lngLat('fire'), lngLat('fire'));
+      bounds.extend(lngLat('flood'));
+      map.fitBounds(bounds, {
+        padding:{top:96, bottom:112, left:56, right:76},
+        maxZoom:15.7,
+        pitch:60,
+        bearing:-8,
+        duration:0
+      });
+      mapReady = true;
+      hideLoader();
+      syncView();
+      render();
+      const deepSite = new URLSearchParams(location.search).get('site');
+      if (deepSite === 'fire' || deepSite === 'flood') {
+        setTimeout(() => { if (mapReady) focusSite(deepSite); }, 320);
+      }
+    };
+    map.once('style.load', onMapReady);
+    map.once('load', onMapReady);
+
+    window.addEventListener('resize', () => { if (map) map.resize(); });
+    window.addEventListener('orientationchange', () => { if (map) map.resize(); });
+    setTimeout(hideLoader, 14000);
+  } catch (err) {
+    console.error(err);
+    const reason = err && err.message === 'WebGL 2 is not available in this browser.'
+      ? 'WebGL 2 is not available in this browser.'
+      : 'A WebGL-capable browser with hardware acceleration is required.';
+    showFatal('The 3D satellite map could not start. ' + reason);
+  }
+}
+
+function syncView() {
+  if (!map) return;
+  const p = map.getPitch();
+  const label = Math.abs(p - 60) < 4 ? 'PITCH 60°' : p < 4 ? 'PITCH 0°' : 'PITCH ' + Math.round(p) + '°';
+  const btn = $('pitchBtn');
+  btn.textContent = label;
+  btn.setAttribute('aria-pressed', String(p > 30));
+}
+
+function syncSelection() {
+  for (const kind in SITES) {
+    const S = SITES[kind], selected = selectedKind === kind;
+    if (S.markerEl) {
+      S.markerEl.classList.toggle('selected', selected);
+      S.markerEl.style.zIndex = selected ? '20' : '10';
+    }
+    const b = $(kind + 'Btn');
+    if (b) b.classList.toggle('selected', selected);
+  }
+}
+
+function openPopup(kind) {
+  if (!map || !mapPopup) return;
+  selectedKind = kind;
+  popupKind = kind;
+  mapPopup.setDOMContent(popups[kind].root).setLngLat(lngLat(kind)).addTo(map);
+  syncSelection();
+  render();
+}
+
+function closePopup() {
+  if (mapPopup) mapPopup.remove();
+  popupKind = null;
+  selectedKind = null;
+  syncSelection();
+}
+
+function focusSite(kind) {
+  if (!map) return;
+  openPopup(kind);
+  if (!mapReady) return;
+  map.flyTo({
+    center:lngLat(kind),
+    zoom:Math.max(map.getZoom(), CFG.zoom),
+    pitch:map.getPitch() < 35 ? 60 : map.getPitch(),
+    bearing:map.getBearing(),
+    speed:0.85,
+    curve:1.35,
+    essential:true
+  });
+}
+
+function setDrawer(open) {
+  const panel = $('sensorsPanel'), btn = $('sensorsBtn');
+  panel.hidden = !open;
+  btn.classList.toggle('active', open);
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) render();
+}
+
+function currentAlertKind(m) {
+  if (!m) return null;
+  if (m.fire && m.fire.active) return 'fire';
+  if (m.flood && m.flood.active) return 'flood';
+  return null;
+}
+
+function valueClass(cls) {
+  return cls === 'bad' ? 'is-bad' : cls === 'warn' ? 'is-warn' : cls === 'mute' ? 'is-mute' : cls === 'good' || cls === 'ok' ? 'is-ok' : '';
+}
+
+function toneClass(tone) {
+  return tone === 'bad' ? 'is-bad' : tone === 'warn' ? 'is-warn' : tone === 'ok' ? 'is-ok' : 'is-mute';
+}
+
+function popupValue(kind, key, m) {
+  if (key === 'status') return [m.state, toneClass(m.tone)];
+  if (key === 'time') return [ago(m.ts), m.live ? '' : 'is-mute'];
+  const v = m.values[key] || ['--', ''];
+  return [v[0], valueClass(v[1])];
+}
+
+function render() {
+  models.fire = fireModel();
+  models.flood = floodModel();
+  for (const kind in SITES) {
+    const S = SITES[kind], m = models[kind], card = panels[kind];
+    m.values.time = [when(m.ts)];
+    card.status.textContent = m.state;
+    card.status.dataset.tone = m.tone;
+    card.note.textContent = m.note;
+    for (const key in card.out) {
+      const item = card.out[key];
+      const [text, cls = ''] = m.values[key] || ['--', ''];
+      item.dd.textContent = text;
+      item.dd.className = cls;
+      item.dt.textContent = key === 'time' && m.active ? 'Detected' : item.label;
+    }
+    if (S.markerEl) {
+      S.markerEl.classList.toggle('active', m.active);
+      S.markerEl.classList.toggle('stale', !m.live);
+      S.markerEl.title = S.node + ' — ' + m.state;
+      S.markerEl.setAttribute('aria-label', S.node + ', ' + m.state + (m.live ? ', live' : ', stale') + '. Open details.');
+    }
+  }
+  if (map && map.getSource && map.getSource('site-areas')) {
+    map.getSource('site-areas').setData(areaData(models));
+  }
+  if (popupKind) {
+    const p = popups[popupKind], m = models[popupKind];
+    for (const key in p.out) {
+      const [text, cls] = popupValue(popupKind, key, m);
+      p.out[key].textContent = text;
+      p.out[key].className = cls;
+    }
+  }
+
+  const f = ok.fire, g = ok.flood, fm = models.fire, gm = models.flood;
+  let text, cls, title;
+  if (f === null || g === null) {
+    text = 'CLOUD · CONNECTING'; cls = 'warn'; title = 'Connecting to Firebase';
+  } else if (!f && !g) {
+    text = 'CLOUD OFFLINE'; cls = 'bad'; title = 'Fire and flood feeds are unreachable';
+  } else if (!f) {
+    text = 'FIRE FEED ERROR'; cls = 'bad'; title = 'Fire feed is unreachable; flood feed is online';
+  } else if (!g) {
+    text = 'FLOOD FEED ERROR'; cls = 'bad'; title = 'Flood feed is unreachable; fire feed is online';
+  } else if (fm.active && gm.active) {
+    text = 'FIRE + FLOOD ALERT'; cls = 'bad'; title = 'Both sensor nodes are reporting alerts';
+  } else if (fm.active) {
+    text = 'FIRE ALERT'; cls = 'bad'; title = 'Fire detected at the fire node';
+  } else if (gm.active) {
+    text = 'FLOOD ALERT'; cls = 'bad'; title = 'Flood detected at the flood node';
+  } else if (gm.tone === 'warn') {
+    text = 'FLOOD WATCH'; cls = 'warn'; title = 'Flood node is in the watch zone';
+  } else if (!fm.live && !gm.live) {
+    text = 'CLOUD LIVE · NODES STALE'; cls = 'warn'; title = 'Cloud is reachable, but both nodes are stale';
+  } else if (!fm.live || !gm.live) {
+    text = 'CLOUD LIVE · NODE STALE'; cls = 'warn'; title = 'Cloud is reachable, but one node is stale';
+  } else {
+    text = 'CLOUD LIVE · 2 SITES'; cls = 'live'; title = 'Both sensor nodes are live';
+  }
+  $('cloudText').textContent = text;
+  $('cloudDot').className = 'dot ' + cls;
+  const pill = $('cloudPill');
+  pill.title = title + ' · Fire: ' + fm.state + ' · Flood: ' + gm.state;
+  pill.setAttribute('aria-label', 'Cloud status: ' + text + '. Fire: ' + fm.state + '. Flood: ' + gm.state + '.');
+
+  if (alertCam && mapReady) {
+    const k = currentAlertKind(models);
+    if (k && k !== lastAlertKind) {
+      lastAlertKind = k;
+      focusSite(k);
+      toast(SITES[k].name.toUpperCase() + ' ALERT · ALERT CAM ON SITE');
+    } else if (!k) {
+      lastAlertKind = null;
+    }
+  }
+}
+
+async function poll(kind) {
+  if (busy[kind]) return;
+  busy[kind] = true;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), CFG.timeoutMs);
+  try {
+    const res = await fetch(`${CFG.base}/${kind}.json`, {cache:'no-store', signal:abort.signal});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (json?.latest) data[kind].latest = json.latest;
+    if (json?.rx) data[kind].rx = json.rx;
+    ok[kind] = true;
+  } catch (err) {
+    ok[kind] = false;
+  } finally {
+    clearTimeout(timer);
+    busy[kind] = false;
+    render();
+  }
+}
+
+function tick() {
+  poll('fire');
+  poll('flood');
+  render();
+}
+
+for (const kind in SITES) {
+  panels[kind] = makeCard(kind);
+  popups[kind] = buildPopup(kind);
+}
+
+try {
+  initMap();
+} catch (err) {
+  console.error(err);
+  showFatal('The 3D satellite map could not start.');
+}
+
+$('sensorsBtn').addEventListener('click', () => setDrawer($('sensorsPanel').hidden));
+$('drawerClose').addEventListener('click', () => setDrawer(false));
+$('fireBtn').addEventListener('click', () => focusSite('fire'));
+$('floodBtn').addEventListener('click', () => focusSite('flood'));
+$('pitchBtn').addEventListener('click', () => {
+  if (!map || !mapReady) return;
+  map.easeTo({pitch:map.getPitch() > 30 ? 0 : 60, duration:600, essential:true});
+});
+$('northBtn').addEventListener('click', () => {
+  if (!map || !mapReady) return;
+  map.easeTo({bearing:0, duration:500, essential:true});
+});
+$('rotateLeft').addEventListener('click', () => {
+  if (!map || !mapReady) return;
+  map.easeTo({bearing:map.getBearing() - 45, duration:450, essential:true});
+});
+$('rotateRight').addEventListener('click', () => {
+  if (!map || !mapReady) return;
+  map.easeTo({bearing:map.getBearing() + 45, duration:450, essential:true});
+});
+$('zoomIn').addEventListener('click', () => { if (map && mapReady) map.zoomIn({duration:350}); });
+$('zoomOut').addEventListener('click', () => { if (map && mapReady) map.zoomOut({duration:350}); });
+$('alertCamBtn').addEventListener('click', () => {
+  alertCam = !alertCam;
+  const btn = $('alertCamBtn');
+  btn.classList.toggle('active', alertCam);
+  btn.setAttribute('aria-pressed', String(alertCam));
+  if (alertCam) {
+    const k = currentAlertKind(models);
+    if (k) {
+      lastAlertKind = k;
+      focusSite(k);
+      toast(SITES[k].name.toUpperCase() + ' ALERT · ALERT CAM ON SITE');
+    } else {
+      lastAlertKind = null;
+      toast('ALERT CAM ON · WAITING FOR AN ALERT');
+    }
+  } else {
+    toast('ALERT CAM OFF');
+  }
+});
+
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape') return;
+  if (!$('sensorsPanel').hidden) setDrawer(false);
+  else if (popupKind) closePopup();
+});
+
+tick();
+setInterval(tick, CFG.pollMs);
+
+(function () {
+  const hub = window.AlertHub;
+  if (!hub) return;
+  const modeCtl = hub.mountModeToggle($('mapModePill'), { onToast: msg => toast(msg) });
+  hub.watchSummary((err, summary) => {
+    if (err || !summary || !modeCtl) return;
+    if (summary.mode !== modeCtl.getMode()) modeCtl.refresh();
+  }, 5000);
+})();
+</script>
+</body>
+</html>

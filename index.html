@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unified Disaster Monitor — Flash Flood + Fire</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%230b1322'/%3E%3Cpath d='M24 9c4 5.5 9 9.6 9 16.2 0 5.3-4 9.3-9 9.3s-9-4-9-9.3c0-2.2.7-4.2 2-6 .3 2 1.3 3.5 2.8 4.2C19 18.6 20.6 13.9 24 9Z' fill='%23fb7185'/%3E%3Cpath d='M8 37c4 2.6 8 2.6 12 0s8-2.6 12 0 4.6 1.7 8 0' fill='none' stroke='%2322d3ee' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --red: #dc2626;
+    --yellow: #eab308;
+    --black: #111111;
+    --green: #16a34a;
+    --navy: #0f172a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 20px;
+    max-width: 1500px;
+    margin: 0 auto;
+  }
+  header {
+    background: var(--navy);
+    color: #f8fafc;
+    border-radius: 14px;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  header h1 { font-size: 22px; letter-spacing: 1px; font-weight: 700; }
+  header .sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #1e293b;
+    color: #cbd5e1;
+    border: 1px solid #334155;
+  }
+  .chip.ok   { background: #052e16; color: #4ade80; border-color: #166534; }
+  .chip.bad  { background: #450a0a; color: #f87171; border-color: #7f1d1d; }
+  .chip.warn { background: #422006; color: #fbbf24; border-color: #854d0e; }
+
+  #banner {
+    display: none;
+    background: linear-gradient(135deg, #b91c1c, #dc2626);
+    color: #fff;
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin-bottom: 16px;
+    animation: pulse 1s infinite;
+  }
+  #banner.show { display: block; }
+  #banner h2 { font-size: 26px; letter-spacing: 2px; margin-bottom: 6px; }
+  #banner ul { margin-left: 20px; font-size: 14px; line-height: 1.6; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6); }
+    50%      { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0.0); }
+  }
+
+  .grid { display: grid; gap: 16px; }
+  .grid-3 { grid-template-columns: 1.15fr 0.95fr 1.2fr; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1000px) {
+    .grid-3, .grid-2 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+  .card .label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .value {
+    font-size: 46px;
+    font-weight: 800;
+    margin-top: 10px;
+    line-height: 1.05;
+  }
+  .unit { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  .state-line { font-size: 13px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+
+  #distCard { border-width: 3px; border-style: solid; border-color: var(--line); }
+  #distVal { font-size: 76px; transition: color 0.2s; }
+  #distVal.red    { color: var(--red); }
+  #distVal.yellow { color: var(--yellow); }
+  #distVal.black  { color: var(--black); }
+  #distVal.err    { color: var(--muted); }
+  #distCard.red    { border-color: var(--red); }
+  #distCard.yellow { border-color: var(--yellow); }
+  #distCard.black  { border-color: var(--black); }
+
+  .zones { display: flex; gap: 6px; margin-top: 16px; }
+  .zone { flex: 1; text-align: center; font-size: 11px; font-weight: 700; padding: 6px 0; border-radius: 6px; color: #fff; }
+  .zone.z1 { background: var(--red); }
+  .zone.z2 { background: var(--yellow); color: #1a1a00; }
+  .zone.z3 { background: var(--black); }
+
+  #fireCard { border-width: 3px; border-style: solid; border-color: var(--line); }
+  #fireCard.fire { border-color: var(--red); }
+  #fireCard.ok   { border-color: var(--green); }
+  #fireCard.off  { border-color: var(--line); }
+  #fireVal { font-size: 36px; }
+  #fireVal.fire  { color: var(--red); }
+  #fireVal.ok    { color: var(--green); }
+  #fireVal.off   { color: var(--muted); }
+
+  .co2-warn-box {
+    display: none;
+    margin-top: 10px;
+    background: #fef3c7;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .stat {
+    background: var(--bg);
+    border-radius: 10px;
+    padding: 10px 12px;
+    min-width: 0;
+  }
+  .stat .k {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .stat .v { font-size: 16px; font-weight: 700; margin-top: 4px; overflow-wrap: anywhere; }
+  .stat .v.ok  { color: var(--green); }
+  .stat .v.bad { color: var(--red); }
+  .stat .v.warn { color: #b45309; }
+
+  .raw {
+    margin-top: 14px;
+    background: var(--navy);
+    color: #e2e8f0;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    border-radius: 10px;
+    padding: 12px 14px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .raw.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+  footer {
+    margin-top: 18px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.6;
+  }
+  .map-link {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #fff;
+    color: #0f172a;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .map-link:hover { background: #e2e8f0; }
+  .map-link:focus-visible {
+    outline: 4px solid #38bdf8;
+    outline-offset: 2px;
+  }
+  .ops-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  }
+  .ops-toggle {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 52px;
+    max-width: 470px;
+    padding: 7px 15px 7px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    color: var(--ink);
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.15s;
+  }
+  .ops-toggle:hover { border-color: #94a3b8; background: #f1f5f9; transform: translateY(-1px); }
+  .ops-toggle:focus-visible { outline: 3px solid #0ea5e9; outline-offset: 2px; }
+  .ops-toggle:disabled { cursor: wait; opacity: 0.72; transform: none; }
+  .ops-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; background: #0891b2; box-shadow: 0 0 0 4px rgba(8, 145, 178, 0.14); }
+  .ops-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .ops-copy b { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #0f172a; white-space: nowrap; }
+  .ops-copy small { margin-top: 3px; font-size: 11px; color: var(--muted); }
+  .ops-toggle[data-mode="auto"] { border-color: #f59e0b; background: linear-gradient(135deg, #fff7ed, #fef3c7); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12); }
+  .ops-toggle[data-mode="auto"] .ops-dot { background: #d97706; box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.16); animation: opsPulse 1.8s ease-in-out infinite; }
+  .ops-toggle[data-mode="auto"] .ops-copy b { color: #92400e; }
+  .ops-toggle[data-mode="auto"] .ops-copy small { color: #a16207; }
+  .ops-toggle[data-mode="confirm"] { border-color: #dc2626; background: #fef2f2; animation: opsConfirm 0.9s ease-in-out infinite; }
+  .ops-toggle[data-mode="confirm"] .ops-dot { background: #dc2626; }
+  .ops-toggle[data-mode="confirm"] .ops-copy b { color: #991b1b; }
+  .ops-toggle[data-mode="confirm"] .ops-copy small { color: #b91c1c; }
+  .ops-toggle[data-mode="busy"] { opacity: 0.7; }
+  @keyframes opsPulse {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.16); }
+    50% { box-shadow: 0 0 0 8px rgba(217, 119, 6, 0.05); }
+  }
+  @keyframes opsConfirm {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35); }
+    50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+  }
+  .ops-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .ops-chip {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 11px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .ops-chip.ok { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+  .ops-chip.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+  .ops-chip.bad { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+  .ops-link {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .ops-link:hover { background: #f1f5f9; border-color: #cbd5e1; }
+  .ops-link.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+  .ops-link.primary:hover { background: #1e293b; }
+  .ops-link:focus-visible { outline: 3px solid #0ea5e9; outline-offset: 2px; }
+  .ops-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    z-index: 500;
+    max-width: calc(100vw - 32px);
+    padding: 10px 16px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #0f172a;
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 16px 40px -12px rgba(15, 23, 42, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .ops-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .ops-toast.ok { background: #14532d; border-color: #166534; }
+  .ops-toast.warn { background: #78350f; border-color: #92400e; }
+  .ops-toast.bad { background: #7f1d1d; border-color: #991b1b; }
+  @media (max-width: 720px) {
+    .ops-bar { align-items: stretch; }
+    .ops-toggle { max-width: none; width: 100%; }
+    .ops-actions { justify-content: flex-start; }
+    .ops-copy small { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>UNIFIED DISASTER MONITOR</h1>
+    <div class="sub">Flash flood: LoRa E22 &rarr; ESP32-S3 RX &rarr; Firebase &middot; Fire node: RFD868ux &rarr; bridge &rarr; Firebase</div>
+  </div>
+  <div class="chips">
+    <span id="floodRxChip" class="chip">FLOOD RX: waiting</span>
+    <span id="floodTxChip" class="chip">FLOOD TX: waiting</span>
+    <span id="floodAckChip" class="chip">ACK: waiting</span>
+    <span id="fireChip" class="chip">FIRE NODE: waiting</span>
+    <span id="cloudChip" class="chip">CLOUD: waiting</span>
+    <a class="map-link" href="satellite-map.html">🗺️ See on Map</a>
+  </div>
+</header>
+
+<section class="ops-bar" aria-label="Alert dispatch operations">
+  <button class="ops-toggle" id="dashModeToggle" type="button" aria-pressed="false">
+    <span class="ops-dot" aria-hidden="true"></span>
+    <span class="ops-copy">
+      <b data-mode-label>MANUAL MODE</b>
+      <small data-mode-hint>Alerts wait for an operator to send</small>
+    </span>
+  </button>
+  <div class="ops-actions">
+    <span class="ops-chip" id="dashPendingChip">PENDING: 0</span>
+    <span class="ops-chip" id="dashGatewayChip">GATEWAY · CHECKING</span>
+    <a class="ops-link primary" href="alert-center.html">Alert Center &rarr;</a>
+    <a class="ops-link" href="vehicle.html">Vehicle</a>
+    <a class="ops-link" href="satellite-map.html">3D Map</a>
+  </div>
+</section>
+
+<div id="banner">
+  <h2 id="bannerTitle">WARNING</h2>
+  <ul id="reasons"></ul>
+</div>
+
+<div class="grid grid-3">
+  <div class="card" id="distCard">
+    <div class="label">Flash flood &middot; Distance (ultrasonic)</div>
+    <div class="value"><span id="distVal" class="err">--</span><span class="unit">cm</span></div>
+    <div class="state-line" id="distState">waiting for flood data&hellip;</div>
+    <div class="zones">
+      <div class="zone z1">&lt; 10 cm &middot; flood</div>
+      <div class="zone z2">10 &ndash; 20 cm &middot; watch</div>
+      <div class="zone z3">&gt; 20 cm &middot; safe</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="label">Flash flood &middot; Environment</div>
+    <div class="value"><span id="tempVal">--</span><span class="unit">&deg;C</span></div>
+    <div class="status-grid">
+      <div class="stat"><div class="k">Pressure</div><div class="v" id="pressVal">--</div></div>
+      <div class="stat"><div class="k">LoRa RSSI / SNR</div><div class="v" id="rssiVal">--</div></div>
+      <div class="stat"><div class="k">Flood RX uptime</div><div class="v" id="uptimeVal">--</div></div>
+      <div class="stat"><div class="k">Flood state</div><div class="v" id="floodStateVal">--</div></div>
+    </div>
+  </div>
+
+  <div class="card" id="fireCard">
+    <div class="label">Fire detection node &middot; RFD868ux</div>
+    <div class="value" id="fireVal">--</div>
+    <div class="state-line" id="fireStateLine">waiting for fire node&hellip;</div>
+    <div class="co2-warn-box" id="co2WarnBox"></div>
+    <div class="status-grid">
+      <div class="stat"><div class="k">Temp</div><div class="v" id="fireTemp">--</div></div>
+      <div class="stat"><div class="k">Humidity</div><div class="v" id="fireHum">--</div></div>
+      <div class="stat"><div class="k">MQ-2 Rs/R0</div><div class="v" id="fireSmoke">--</div></div>
+      <div class="stat"><div class="k">CO&#8322; ppm</div><div class="v" id="fireCo2">--</div></div>
+      <div class="stat"><div class="k">Heat switch</div><div class="v" id="fireHeat">--</div></div>
+      <div class="stat"><div class="k">Pressure</div><div class="v" id="firePress">--</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="grid grid-2" style="margin-top:16px">
+  <div class="card">
+    <div class="label">Flash flood link health</div>
+    <div class="status-grid">
+      <div class="stat"><div class="k">RX heartbeat age</div><div class="v" id="rxAge">--</div></div>
+      <div class="stat"><div class="k">TX data age</div><div class="v" id="txAge">--</div></div>
+      <div class="stat"><div class="k">TX ACK</div><div class="v" id="ackVal">--</div></div>
+      <div class="stat"><div class="k">Wi-Fi RSSI (RX)</div><div class="v" id="wifiVal">--</div></div>
+    </div>
+    <div class="raw" id="floodRawVal">waiting for flood data ...</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Fire node link health</div>
+    <div class="status-grid">
+      <div class="stat"><div class="k">Node message age</div><div class="v" id="fireAge">--</div></div>
+      <div class="stat"><div class="k">Node / seq</div><div class="v" id="fireNode">--</div></div>
+      <div class="stat"><div class="k">Alarm reason</div><div class="v" id="fireWhy">--</div></div>
+      <div class="stat"><div class="k">RF link</div><div class="v" id="fireLinkVal">--</div></div>
+    </div>
+    <div class="raw wrap" id="fireRawVal">waiting for fire node data ...</div>
+  </div>
+</div>
+
+<footer>
+  Unified monitoring dashboard &middot; updates ~1/s &middot; red = flood / fire condition &middot; warning when flood RX/TX, fire node or cloud feed is stale<br>
+  Cloud refresh: <span id="lastRefresh">--</span> &middot; Firebase RTDB <code>/flood.json</code> + <code>/fire.json</code>
+</footer>
+
+<div class="ops-toast" id="opsToast" role="status" aria-live="polite"></div>
+
+<script src="alert-common.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var DB = 'https://scuba-5c480-default-rtdb.asia-southeast1.firebasedatabase.app';
+  var FLOOD_RX_MAX_AGE_S = 4;
+  var FLOOD_TX_MAX_AGE_S = 3.5;
+  var FIRE_MAX_AGE_S = 8;
+  var POLL_MS = 1000;
+
+  var state = {
+    flood: null,
+    fire: null,
+    cloudError: null,
+    lastCloudOkAt: 0,
+    polling: false
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function num(v) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v);
+    return null;
+  }
+
+  function fmtAge(s) {
+    if (s === null || s === undefined || !isFinite(s)) return '--';
+    return s.toFixed(1) + ' s';
+  }
+
+  function fmtUptime(s) {
+    if (s === null || s === undefined || !isFinite(s)) return '--';
+    s = Math.max(0, Math.round(s));
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var sec = s % 60;
+    if (h > 0) return h + ' h ' + m + ' m';
+    if (m > 0) return m + ' m ' + sec + ' s';
+    return sec + ' s';
+  }
+
+  function setChip(id, text, cls) {
+    var el = $(id);
+    el.className = 'chip' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+  }
+
+  function setV(id, text, cls) {
+    var el = $(id);
+    el.className = 'v' + (cls ? ' ' + cls : '');
+    el.textContent = text;
+  }
+
+  function fetchJson(path) {
+    return fetch(DB + path, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' }
+    }).then(function (res) {
+      if (!res.ok) throw new Error(path + ' HTTP ' + res.status);
+      return res.json();
+    });
+  }
+
+  function poll() {
+    if (state.polling) return;
+    state.polling = true;
+    Promise.all([fetchJson('/flood.json'), fetchJson('/fire.json')])
+      .then(function (values) {
+        var flood = values[0];
+        var fire = values[1];
+        state.flood = flood && typeof flood === 'object' ? flood : null;
+        state.fire = fire && typeof fire === 'object' ? fire : null;
+        state.cloudError = null;
+        state.lastCloudOkAt = Date.now();
+      })
+      .catch(function (err) {
+        state.cloudError = err && err.message ? err.message : String(err);
+      })
+      .then(function () {
+        state.polling = false;
+        render();
+      });
+  }
+
+  function fireDetail(l) {
+    var parts = [];
+    var t = num(l.temp_c);
+    var h = num(l.humidity);
+    var sr = num(l.smoke_ratio);
+    var co2 = num(l.co2_ppm);
+    if (t !== null) parts.push(t.toFixed(1) + ' \u00b0C');
+    if (h !== null) parts.push(h.toFixed(0) + ' % RH');
+    if (l.smoke_ready === false) parts.push('MQ-2 warming up');
+    else if (sr !== null) parts.push('MQ-2 ratio ' + sr.toFixed(2));
+    if (co2 !== null) parts.push('CO\u2082 ' + Math.round(co2) + ' ppm');
+    else if (l.co2_fault === true) parts.push('CO\u2082 sensor fault');
+    else {
+      var up = num(l.up_ms);
+      if (up !== null && up < 180000) parts.push('CO\u2082 warming up');
+    }
+    if (l.heat === true) parts.push('heat switch SHORTED');
+    else if (l.heat_pin === 1) parts.push('heat switch open');
+    return parts.join(', ');
+  }
+
+  function co2Label(l) {
+    if (!l) return '--';
+    var up = num(l.up_ms);
+    if (up !== null && up < 180000) return 'warming';
+    if (l.co2_fault === true) return 'fault';
+    if (l.co2_ready === false) return 'no data';
+    var v = num(l.co2_ppm);
+    return v !== null ? String(Math.round(v)) : '--';
+  }
+
+  function render() {
+    var nowS = Date.now() / 1000;
+    var cloudOk = !state.cloudError;
+
+    /* ---------- flash flood (LoRa / Firebase) ---------- */
+    var f = state.flood || {};
+    var rx = f.rx && typeof f.rx === 'object' ? f.rx : null;
+    var latest = f.latest && typeof f.latest === 'object' ? f.latest : null;
+    var rxTs = rx ? num(rx.ts) : null;
+    var txTs = latest ? num(latest.ts) : null;
+    var rxAge = rxTs !== null ? Math.max(0, nowS - rxTs) : Infinity;
+    var txAge = txTs !== null ? Math.max(0, nowS - txTs) : Infinity;
+    var rxOk = rxAge <= FLOOD_RX_MAX_AGE_S;
+    var txOk = txAge <= FLOOD_TX_MAX_AGE_S;
+    var ackOk = !!latest && num(latest.ack) === 1;
+    var d = latest ? num(latest.D) : null;
+    var floodCond = txOk && d !== null && d < 10;
+
+    /* ---------- fire node (RFD868ux / Firebase via local bridge) ---------- */
+    var fr = state.fire && typeof state.fire === 'object' ? state.fire : null;
+    var fireRx = fr && fr.rx && typeof fr.rx === 'object' ? fr.rx : null;
+    var fireLatest = fr && fr.latest && typeof fr.latest === 'object' ? fr.latest : null;
+    var fireTs = null;
+    if (fireLatest) fireTs = num(fireLatest.ts);
+    if (fireTs === null && fireRx) fireTs = num(fireRx.ts);
+    var fireAge = fireTs !== null ? Math.max(0, nowS - fireTs) : Infinity;
+    var fireFresh = fireTs !== null && fireAge <= FIRE_MAX_AGE_S;
+    var fireActive = fireFresh && fireLatest && fireLatest.fire === true;
+
+    /* ---------- chips ---------- */
+    setChip('floodRxChip', rxOk ? 'FLOOD RX: ONLINE' : 'FLOOD RX: OFFLINE', rxOk ? 'ok' : 'bad');
+    setChip('floodTxChip', txOk ? 'FLOOD TX: SIGNAL OK' : 'FLOOD TX: NO DATA', txOk ? 'ok' : 'bad');
+    setChip('floodAckChip', ackOk ? 'ACK: OK' : 'ACK: MISSING', ackOk ? 'ok' : 'bad');
+    if (!fireLatest) {
+      setChip('fireChip', 'FIRE NODE: OFFLINE', 'bad');
+    } else if (!fireFresh) {
+      setChip('fireChip', 'FIRE NODE: STALE', 'bad');
+    } else if (fireActive) {
+      setChip('fireChip', 'FIRE NODE: FIRE', 'bad');
+    } else {
+      setChip('fireChip', 'FIRE NODE: ONLINE', 'ok');
+    }
+    if (!cloudOk) {
+      setChip('cloudChip', 'CLOUD: ERROR', 'bad');
+    } else if (state.lastCloudOkAt) {
+      setChip('cloudChip', 'CLOUD: LIVE', 'ok');
+    } else {
+      setChip('cloudChip', 'CLOUD: WAITING', '');
+    }
+
+    /* ---------- warning banner ---------- */
+    var reasons = [];
+    if (!cloudOk) {
+      reasons.push('Cloud feed error: ' + state.cloudError + ' \u2014 retrying\u2026');
+    }
+    if (cloudOk) {
+      if (!rx) {
+        reasons.push('No heartbeat from the flood receiver yet (RX offline or Wi-Fi down).');
+      } else if (!rxOk) {
+        reasons.push('Flood receiver heartbeat is stale (' + fmtAge(rxAge) + ') \u2014 RX offline or Wi-Fi lost.');
+      }
+      if (!latest) {
+        reasons.push('No ultrasonic data received from the LoRa transmitter.');
+      } else if (!txOk) {
+        reasons.push('Flood sensor data is stale (' + fmtAge(txAge) + ') \u2014 LoRa signal from TX lost.');
+      }
+      if (latest && !ackOk) {
+        reasons.push('Flood TX did not confirm the receiver ACK \u2014 downlink/receiver reply missing.');
+      }
+      if (floodCond) {
+        reasons.push('Ultrasonic distance ' + d.toFixed(1) + ' cm is below 10 cm \u2014 flood condition detected.');
+      }
+
+      if (!fireLatest) {
+        reasons.push('No data from the fire node yet \u2014 RFD868ux fire node or local sync bridge is offline.');
+      } else if (!fireFresh) {
+        reasons.push('Fire node data is stale (' + fmtAge(fireAge) + ') \u2014 RFD868ux receiver, bridge or cloud sync offline.');
+      } else if (fireActive) {
+        var who = fireLatest.id || 'fire-node-1';
+        var why = fireLatest.why || 'alarm';
+        var detail = fireDetail(fireLatest);
+        reasons.push('Fire detected by ' + who + ' (' + why + ')' + (detail ? ': ' + detail : '') + '.');
+      }
+    }
+
+    var banner = $('banner');
+    banner.classList.toggle('show', reasons.length > 0);
+    var title = 'WARNING';
+    if (fireActive && floodCond) title = 'FIRE + FLASH FLOOD WARNING';
+    else if (fireActive) title = 'FIRE WARNING';
+    else if (floodCond) title = 'FLASH FLOOD WARNING';
+    else if (reasons.length) title = 'SENSOR LINK WARNING';
+    $('bannerTitle').textContent = title;
+    var reasonsEl = $('reasons');
+    reasonsEl.textContent = '';
+    for (var i = 0; i < reasons.length; i++) {
+      var li = document.createElement('li');
+      li.textContent = reasons[i];
+      reasonsEl.appendChild(li);
+    }
+
+    /* ---------- distance card ---------- */
+    var distEl = $('distVal');
+    var distCard = $('distCard');
+    distEl.className = '';
+    distCard.className = 'card';
+    if (d !== null) {
+      distEl.textContent = d.toFixed(1);
+      if (d < 10) {
+        distEl.classList.add('red');
+        distCard.classList.add('red');
+        $('distState').textContent = txOk ? 'FLOOD CONDITION \u2014 water/obstruction under 10 cm' : 'FLOOD CONDITION (last reading \u2014 TX stale)';
+      } else if (d <= 20) {
+        distEl.classList.add('yellow');
+        distCard.classList.add('yellow');
+        $('distState').textContent = txOk ? 'WATCH \u2014 within 10\u201320 cm' : 'WATCH (last reading \u2014 TX stale)';
+      } else {
+        distEl.classList.add('black');
+        distCard.classList.add('black');
+        $('distState').textContent = txOk ? 'SAFE \u2014 more than 20 cm clearance' : 'SAFE (last reading \u2014 TX stale)';
+      }
+    } else {
+      distEl.textContent = '--';
+      distEl.classList.add('err');
+      $('distState').textContent = latest ? 'invalid ultrasonic reading' : 'waiting for flood data\u2026';
+    }
+
+    /* ---------- flash flood environment ---------- */
+    var t = latest ? num(latest.T) : null;
+    var p = latest ? num(latest.P) : null;
+    var rssi = latest ? num(latest.rssi) : null;
+    var snr = latest ? num(latest.snr) : null;
+    $('tempVal').textContent = t !== null ? t.toFixed(1) : '--';
+    $('pressVal').textContent = p !== null ? p.toFixed(1) + ' hPa' : '--';
+    $('rssiVal').textContent = rssi !== null && snr !== null
+      ? rssi.toFixed(1) + ' dBm / ' + snr.toFixed(1) + ' dB'
+      : '--';
+    $('uptimeVal').textContent = rx ? fmtUptime(num(rx.uptime)) : '--';
+    if (!latest || d === null) {
+      setV('floodStateVal', latest ? 'ERR' : 'NO DATA', 'warn');
+    } else if (d < 10) {
+      setV('floodStateVal', 'FLOOD', 'bad');
+    } else if (d <= 20) {
+      setV('floodStateVal', 'WATCH', 'warn');
+    } else {
+      setV('floodStateVal', 'SAFE', 'ok');
+    }
+
+    /* ---------- fire node card ---------- */
+    var fireCard = $('fireCard');
+    var fireVal = $('fireVal');
+    fireCard.className = 'card';
+    if (!fireLatest) {
+      fireCard.classList.add('off');
+      fireVal.className = 'off';
+      fireVal.textContent = 'OFFLINE';
+      $('fireStateLine').textContent = 'waiting for fire node data\u2026';
+    } else if (!fireFresh) {
+      fireCard.classList.add('off');
+      fireVal.className = 'off';
+      fireVal.textContent = 'STALE';
+      $('fireStateLine').textContent = 'last node message ' + fmtAge(fireAge) + ' ago \u2014 node or sync offline?';
+    } else if (fireActive) {
+      fireCard.classList.add('fire');
+      fireVal.className = 'fire';
+      fireVal.textContent = 'FIRE DETECTED';
+      $('fireStateLine').textContent = 'node ' + (fireLatest.id || 'fire-node-1') + ' \u00b7 seq ' + (fireLatest.seq !== undefined ? fireLatest.seq : '--') + ' \u00b7 why: ' + (fireLatest.why || 'alarm') + ' \u00b7 ' + fmtAge(fireAge) + ' ago';
+    } else {
+      fireCard.classList.add('ok');
+      fireVal.className = 'ok';
+      fireVal.textContent = 'NO FIRE';
+      $('fireStateLine').textContent = 'node ' + (fireLatest.id || 'fire-node-1') + ' \u00b7 seq ' + (fireLatest.seq !== undefined ? fireLatest.seq : '--') + ' \u00b7 why: ' + (fireLatest.why || 'ok') + ' \u00b7 ' + fmtAge(fireAge) + ' ago';
+    }
+
+    if (fireLatest) {
+      var ft = num(fireLatest.temp_c);
+      var fh = num(fireLatest.humidity);
+      var fp = num(fireLatest.pressure_hpa);
+      var fsr = num(fireLatest.smoke_ratio);
+      $('fireTemp').textContent = ft !== null ? ft.toFixed(1) + ' \u00b0C' : '--';
+      $('fireHum').textContent = fh !== null ? fh.toFixed(1) + ' %' : '--';
+      $('fireSmoke').textContent = fireLatest.smoke_ready === false ? 'warming' : (fsr !== null ? fsr.toFixed(2) : '--');
+      $('fireCo2').textContent = co2Label(fireLatest);
+      $('firePress').textContent = fp !== null ? fp.toFixed(1) + ' hPa' : '--';
+      if (fireLatest.heat === true) setV('fireHeat', 'SHORTED', 'bad');
+      else if (fireLatest.heat_pin === 0) setV('fireHeat', 'SHORTED', 'warn');
+      else if (fireLatest.heat_pin === 1) setV('fireHeat', 'open', '');
+      else setV('fireHeat', fireLatest.heat === false ? 'clear' : '--', '');
+    } else {
+      $('fireTemp').textContent = '--';
+      $('fireHum').textContent = '--';
+      $('fireSmoke').textContent = '--';
+      $('fireCo2').textContent = '--';
+      $('firePress').textContent = '--';
+      setV('fireHeat', '--', '');
+    }
+
+    /* CO2 air-quality warning: shown separately, never as a fire alarm */
+    var co2WarnBox = $('co2WarnBox');
+    if (fireFresh && fireLatest && fireLatest.co2_warn === true) {
+      var co2v = num(fireLatest.co2_ppm);
+      co2WarnBox.style.display = 'block';
+      co2WarnBox.textContent = (fireLatest.co2_warning || 'CO2 HIGH, AIR QUALITY LOW') + (co2v !== null ? ' (' + Math.round(co2v) + ' ppm filtered)' : '');
+    } else {
+      co2WarnBox.style.display = 'none';
+      co2WarnBox.textContent = '';
+    }
+
+    /* ---------- flood link health ---------- */
+    setV('rxAge', fmtAge(rxAge), rxOk ? 'ok' : 'bad');
+    setV('txAge', fmtAge(txAge), txOk ? 'ok' : 'bad');
+    setV('ackVal', latest ? (ackOk ? 'OK' : 'MISSING') : '--', ackOk ? 'ok' : 'bad');
+    $('wifiVal').textContent = rx && num(rx.rxRssi) !== null ? Math.round(num(rx.rxRssi)) + ' dBm' : '--';
+    $('floodRawVal').textContent = latest && latest.raw ? latest.raw : 'waiting for flood data ...';
+
+    /* ---------- fire link health ---------- */
+    setV('fireAge', fmtAge(fireAge), fireFresh ? 'ok' : 'bad');
+    $('fireNode').textContent = fireLatest
+      ? (fireLatest.id || 'fire-node-1') + (fireLatest.seq !== undefined ? ' / seq ' + fireLatest.seq : '')
+      : '--';
+    $('fireWhy').textContent = fireLatest && fireLatest.why ? String(fireLatest.why) : '--';
+    setV('fireLinkVal', !fireLatest ? 'OFFLINE' : (fireFresh ? 'LIVE' : 'STALE'), fireFresh ? 'ok' : 'bad');
+    $('fireRawVal').textContent = fireLatest && fireLatest.raw ? String(fireLatest.raw) : 'waiting for fire node data ...';
+
+    $('lastRefresh').textContent = state.lastCloudOkAt ? new Date(state.lastCloudOkAt).toLocaleTimeString() : '--';
+  }
+
+  var H = window.AlertHub;
+  var dashMode = 'manual';
+  var opsToastTimer = null;
+  var modeCtl = null;
+
+  function showOpsToast(message, tone) {
+    var el = $('opsToast');
+    if (!el) return;
+    el.className = 'ops-toast show' + (tone ? ' ' + tone : '');
+    el.textContent = String(message);
+    if (opsToastTimer) clearTimeout(opsToastTimer);
+    opsToastTimer = setTimeout(function () { el.classList.remove('show'); }, 4200);
+  }
+
+  function renderOps(summary) {
+    if (!summary) return;
+    var pendingCount = (summary.pending || []).length;
+    var pchip = $('dashPendingChip');
+    if (pchip) {
+      pchip.textContent = pendingCount > 0 ? 'PENDING: ' + pendingCount + ' · REVIEW' : 'PENDING: 0';
+      pchip.className = 'ops-chip' + (pendingCount > 0 ? ' warn' : '');
+    }
+    var info = H.gatewayOnline(summary.gateway);
+    var gchip = $('dashGatewayChip');
+    if (gchip) {
+      gchip.className = 'ops-chip';
+      if (info.online) {
+        gchip.classList.add(info.degraded ? 'warn' : 'ok');
+        gchip.textContent = info.degraded ? 'GATEWAY · DEGRADED' : 'GATEWAY · ONLINE';
+      } else if (!summary.gateway) {
+        gchip.classList.add('warn');
+        gchip.textContent = 'GATEWAY · NOT CONNECTED';
+      } else {
+        gchip.classList.add('bad');
+        gchip.textContent = 'GATEWAY · OFFLINE';
+      }
+      gchip.title = info.ageS !== null ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'No gateway heartbeat';
+    }
+  }
+
+  function refreshOps() {
+    if (!H) return Promise.resolve();
+    return H.loadSummary().then(function (summary) {
+      renderOps(summary);
+      if (summary.mode !== dashMode && modeCtl) {
+        dashMode = summary.mode;
+        modeCtl.refresh();
+      }
+    }).catch(function () {});
+  }
+
+  if (H) {
+    modeCtl = H.mountModeToggle($('dashModeToggle'), {
+      onMode: function (mode) {
+        var changed = mode !== dashMode;
+        dashMode = mode;
+        if (changed) setTimeout(refreshOps, 900);
+      },
+      onToast: showOpsToast
+    });
+    H.watchSummary(function (err, summary) {
+      if (err || !summary) return;
+      renderOps(summary);
+      if (summary.mode !== dashMode && modeCtl) {
+        dashMode = summary.mode;
+        modeCtl.refresh();
+      }
+    }, 4000);
+  }
+
+  poll();
+  setInterval(poll, POLL_MS);
+})();
+</script>
+</body>
+</html>

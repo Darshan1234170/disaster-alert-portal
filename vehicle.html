@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05080f">
+<title>Vehicle Terminal | Unified Disaster Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%230b1322'/%3E%3Cpath d='M24 9c4 5.5 9 9.6 9 16.2 0 5.3-4 9.3-9 9.3s-9-4-9-9.3c0-2.2.7-4.2 2-6 .3 2 1.3 3.5 2.8 4.2C19 18.6 20.6 13.9 24 9Z' fill='%23fb7185'/%3E%3Cpath d='M8 37c4 2.6 8 2.6 12 0s8-2.6 12 0 4.6 1.7 8 0' fill='none' stroke='%2322d3ee' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #05080f;
+  --panel: rgba(11, 19, 34, 0.84);
+  --border: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.3);
+  --txt: #e8eef8;
+  --muted: #91a1b9;
+  --dim: #61718a;
+  --acc: #22d3ee;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #fb7185;
+  --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgba(34, 211, 238, 0.15), transparent 62%),
+    radial-gradient(760px 480px at 94% 2%, rgba(251, 113, 133, 0.11), transparent 64%),
+    radial-gradient(900px 620px at 50% 108%, rgba(52, 211, 153, 0.07), transparent 62%),
+    linear-gradient(180deg, #060a13 0%, #05080f 46%, #060b14 100%);
+  color: var(--txt);
+  font: 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.3;
+  pointer-events: none;
+  background-image: linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.75), transparent 72%);
+}
+a { color: #67e8f9; text-decoration: none; }
+a:hover { text-decoration: underline; }
+button, summary { color: inherit; font: inherit; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid #a5f3fc; outline-offset: 2px; }
+code, pre { font-family: Consolas, "SFMono-Regular", Menlo, monospace; }
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 13px clamp(14px, 3vw, 32px);
+  background: rgba(5, 8, 15, 0.84);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+.brand { display: flex; align-items: center; gap: 11px; color: var(--txt); flex: none; }
+.brand:hover { text-decoration: none; }
+.brand-logo { width: 42px; height: 42px; border-radius: 50%; background: #fff; padding: 2px; display: grid; place-items: center; overflow: hidden; flex: none; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.brand-logo svg { width: 100%; height: 100%; display: block; }
+.brand-copy { display: flex; flex-direction: column; line-height: 1.1; }
+.brand-copy b { font-size: 13.5px; letter-spacing: 0.13em; font-weight: 800; white-space: nowrap; }
+.brand-copy small { margin-top: 4px; font-size: 8.5px; letter-spacing: 0.16em; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.topnav { display: flex; align-items: center; gap: 4px; margin-left: 6px; padding: 4px; border: 1px solid var(--border); border-radius: 999px; background: rgba(255, 255, 255, 0.025); }
+.topnav a { padding: 7px 13px; border-radius: 999px; color: #b6c4d9; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; transition: color 0.15s, background 0.15s; }
+.topnav a:hover { color: #fff; background: rgba(255, 255, 255, 0.06); text-decoration: none; }
+.topnav a.active { color: #06202b; background: linear-gradient(135deg, #67e8f9, #34d399); }
+.top-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.status-chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: rgba(11, 19, 34, 0.78); color: #cbd5e1; font-size: 9.5px; font-weight: 800; letter-spacing: 0.09em; white-space: nowrap; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--warn); box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.16); }
+.status-chip.ok { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.36); background: rgba(6, 78, 59, 0.3); }
+.status-chip.ok .status-dot { background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18); }
+.status-chip.warn { color: #fde68a; border-color: rgba(251, 191, 36, 0.34); background: rgba(120, 53, 15, 0.24); }
+.status-chip.bad { color: #fecdd3; border-color: rgba(251, 113, 133, 0.4); background: rgba(136, 19, 55, 0.28); }
+.status-chip.bad .status-dot { background: var(--bad); box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.18); }
+
+.shell { width: min(1160px, 100%); margin: 0 auto; padding: 28px clamp(14px, 3vw, 32px) 34px; }
+.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; margin: 4px 0 22px; }
+.eyebrow { font-size: 9.5px; font-weight: 800; letter-spacing: 0.18em; text-transform: uppercase; color: #67e8f9; margin-bottom: 7px; }
+.hero h1 { margin: 0; font-size: clamp(30px, 4.2vw, 46px); line-height: 1.04; letter-spacing: -0.03em; font-weight: 800; }
+.hero h1 span { background: linear-gradient(120deg, #67e8f9 5%, #a78bfa 55%, #fb7185 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero p { margin: 12px 0 0; max-width: 660px; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.hero-meta { display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 8px 13px; border: 1px solid var(--border); border-radius: 999px; background: rgba(11, 19, 34, 0.68); color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+.hero-meta b { color: #dbeafe; font-weight: 700; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.15); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 0.75fr); gap: 18px; align-items: start; }
+.col-side { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.panel { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 20px; background: linear-gradient(160deg, rgba(12, 21, 38, 0.86), rgba(8, 13, 24, 0.84)); box-shadow: 0 24px 64px -18px rgba(0, 0, 0, 0.72); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.panel-head h2 { margin: 0; font-size: 18px; line-height: 1.2; letter-spacing: -0.015em; font-weight: 800; }
+.panel-head p { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+
+.command-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; min-height: 300px; padding: 28px; border: 1px dashed rgba(148, 163, 184, 0.24); border-radius: 16px; background: rgba(255, 255, 255, 0.018); text-align: center; color: var(--muted); }
+.command-empty .empty-ico { font-size: 38px; opacity: 0.85; }
+.command-empty b { color: #e2e8f0; font-size: 15px; }
+.command-empty small { max-width: 360px; font-size: 11.5px; line-height: 1.55; }
+.command-card { position: relative; padding: 18px; border: 1px solid rgba(34, 211, 238, 0.28); border-radius: 16px; background: linear-gradient(150deg, rgba(8, 145, 178, 0.16), rgba(255, 255, 255, 0.025)); overflow: hidden; }
+.command-card.fire { border-color: rgba(251, 113, 133, 0.4); background: linear-gradient(150deg, rgba(136, 19, 55, 0.28), rgba(255, 255, 255, 0.025)); }
+.command-card.flood { border-color: rgba(34, 211, 238, 0.4); background: linear-gradient(150deg, rgba(8, 145, 178, 0.24), rgba(255, 255, 255, 0.025)); }
+.command-card.test { border-color: rgba(251, 191, 36, 0.46); background: linear-gradient(150deg, rgba(120, 53, 15, 0.3), rgba(255, 255, 255, 0.025)); }
+.command-card.flash { animation: flashIn 1.4s ease-out; }
+@keyframes flashIn {
+  0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.6); }
+  100% { box-shadow: 0 0 0 18px rgba(251, 191, 36, 0); }
+}
+.command-top { display: flex; align-items: flex-start; gap: 12px; }
+.command-ico { width: 48px; height: 48px; border-radius: 14px; flex: none; display: grid; place-items: center; font-size: 25px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.1); }
+.command-title { min-width: 0; flex: 1; }
+.command-title h3 { margin: 0; font-size: clamp(20px, 2.4vw, 27px); line-height: 1.1; letter-spacing: -0.02em; font-weight: 800; color: #f8fafc; }
+.command-card.fire .command-title h3 { color: #fecdd3; }
+.command-card.flood .command-title h3 { color: #a5f3fc; }
+.command-card.test .command-title h3 { color: #fde68a; }
+.command-title small { display: block; margin-top: 5px; color: var(--muted); font-size: 10.5px; }
+.command-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.badge { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: #cbd5e1; font-size: 8.5px; font-weight: 800; letter-spacing: 0.07em; white-space: nowrap; }
+.badge.test { color: #fde68a; border-color: rgba(251, 191, 36, 0.42); background: rgba(251, 191, 36, 0.12); }
+.badge.fire { color: #fecdd3; border-color: rgba(251, 113, 133, 0.42); background: rgba(136, 19, 55, 0.3); }
+.badge.flood { color: #a5f3fc; border-color: rgba(34, 211, 238, 0.42); background: rgba(8, 145, 178, 0.25); }
+.badge.live { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.36); background: rgba(6, 78, 59, 0.28); }
+.command-message { margin: 14px 0 0; padding: 13px 14px; border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 12px; background: rgba(5, 8, 15, 0.42); color: #e2e8f0; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.reading-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.reading-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.15); background: rgba(5, 8, 15, 0.36); color: #cbd5e1; font-size: 9.5px; font-weight: 600; }
+.reading-chip b { color: #f8fafc; font-weight: 800; }
+.command-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.command-fact { padding: 10px 11px; border: 1px solid rgba(148, 163, 184, 0.12); border-radius: 11px; background: rgba(255, 255, 255, 0.028); min-width: 0; }
+.command-fact span { display: block; font-size: 8.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.command-fact b { display: block; margin-top: 4px; color: #e8eef8; font-size: 11.5px; font-weight: 700; overflow-wrap: anywhere; }
+.command-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 11px; border: 1px solid var(--border); background: rgba(255, 255, 255, 0.04); color: #e2e8f0; font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; cursor: pointer; white-space: nowrap; transition: transform 0.15s, border-color 0.15s, background 0.15s; }
+.btn:hover { transform: translateY(-1px); border-color: var(--border-strong); background: rgba(255, 255, 255, 0.08); text-decoration: none; }
+.btn.primary { border-color: rgba(103, 232, 249, 0.5); background: linear-gradient(135deg, #0891b2, #0d9488); color: #fff; }
+.btn.primary:hover { background: linear-gradient(135deg, #06b6d4, #10b981); }
+.raw-json { margin-top: 13px; border: 1px solid rgba(148, 163, 184, 0.13); border-radius: 12px; background: rgba(2, 6, 23, 0.5); overflow: hidden; }
+.raw-json summary { padding: 10px 13px; cursor: pointer; color: #9fb0c8; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; list-style: none; }
+.raw-json summary::-webkit-details-marker { display: none; }
+.raw-json summary::before { content: "▸ "; color: #67e8f9; }
+.raw-json[open] summary::before { content: "▾ "; }
+.raw-json pre { margin: 0; padding: 0 13px 13px; max-height: 300px; overflow: auto; color: #a5f3fc; font-size: 10px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.feed-status { display: flex; flex-direction: column; gap: 8px; }
+.feed-row { display: flex; align-items: center; gap: 9px; padding: 9px 10px; border: 1px solid rgba(148, 163, 184, 0.11); border-radius: 12px; background: rgba(255, 255, 255, 0.026); min-width: 0; }
+.feed-ico { width: 30px; height: 30px; border-radius: 9px; flex: none; display: grid; place-items: center; font-size: 15px; background: rgba(148, 163, 184, 0.1); border: 1px solid rgba(148, 163, 184, 0.16); }
+.feed-copy { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+.feed-copy b { font-size: 10.5px; color: #f1f5f9; }
+.feed-copy small { margin-top: 2px; color: var(--muted); font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-badge { flex: none; padding: 3px 6px; border-radius: 999px; border: 1px solid var(--border); background: rgba(148, 163, 184, 0.1); color: #cbd5e1; font-size: 8px; font-weight: 800; letter-spacing: 0.06em; }
+.mini-badge.ok { color: #a7f3d0; border-color: rgba(52, 211, 153, 0.35); background: rgba(6, 78, 59, 0.28); }
+.mini-badge.warn { color: #fde68a; border-color: rgba(251, 191, 36, 0.36); background: rgba(120, 53, 15, 0.28); }
+.mini-badge.bad { color: #fecdd3; border-color: rgba(251, 113, 133, 0.42); background: rgba(136, 19, 55, 0.3); }
+.note { margin: 12px 0 0; color: var(--dim); font-size: 10px; line-height: 1.6; }
+.note b { color: #cbd5e1; }
+.note code { color: #a5f3fc; font-size: 9.5px; }
+footer { margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(148, 163, 184, 0.11); color: var(--dim); font-size: 10.5px; text-align: center; line-height: 1.7; }
+footer a { color: #93c5fd; }
+.footer-sep { margin: 0 4px; }
+
+@media (max-width: 1000px) {
+  .layout { grid-template-columns: 1fr; }
+  .col-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .col-side .panel:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 960px) {
+  .topbar { flex-wrap: wrap; gap: 10px 14px; }
+  .topnav { order: 3; margin-left: 0; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .topnav::-webkit-scrollbar { display: none; }
+  .top-actions { margin-left: auto; }
+  .hero { flex-direction: column; align-items: flex-start; gap: 14px; }
+}
+@media (max-width: 760px) {
+  .topbar { padding: 11px 12px; }
+  .brand-copy b { font-size: 12px; }
+  .brand-copy small { font-size: 7.5px; }
+  .top-actions { width: 100%; }
+  .top-actions .status-chip { flex: 1; justify-content: center; }
+  .shell { padding: 20px 12px 28px; }
+  .hero h1 { font-size: 31px; }
+  .panel { padding: 16px; border-radius: 17px; }
+  .panel-head { flex-direction: column; gap: 10px; }
+  .command-top { flex-wrap: wrap; }
+  .command-badges { justify-content: flex-start; width: 100%; }
+  .command-grid { grid-template-columns: 1fr 1fr; }
+  .col-side { grid-template-columns: 1fr; }
+  .col-side .panel:last-child { grid-column: auto; }
+  .hero-meta { white-space: normal; flex-wrap: wrap; }
+}
+@media (max-width: 460px) {
+  .command-grid { grid-template-columns: 1fr; }
+  .command-actions .btn { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="index.html" title="Back to disaster dashboard">
+    <span class="brand-logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <defs>
+          <linearGradient id="vt-logo-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#101d33"/>
+            <stop offset="1" stop-color="#062d3f"/>
+          </linearGradient>
+        </defs>
+        <circle cx="24" cy="24" r="23" fill="url(#vt-logo-bg)"/>
+        <path d="M24 9c4.2 5.4 9.2 9.8 9.2 16.5 0 5.4-4.1 9.4-9.2 9.4s-9.2-4-9.2-9.4c0-2.3.8-4.4 2.1-6.2.3 2 1.3 3.6 2.8 4.3C19.1 18.8 20.7 14.1 24 9Z" fill="#fb7185"/>
+        <path d="M24 21.7c2.2 2.5 4.6 4.7 4.6 8 0 2.6-2.1 4.6-4.6 4.6s-4.6-2-4.6-4.6c0-3.3 2.4-5.5 4.6-8Z" fill="#fbbf24"/>
+        <path d="M8 37.2c4 2.6 8 2.6 12 0s8-2.6 12 0 4.6 1.7 8 0" fill="none" stroke="#22d3ee" stroke-width="2.7" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <span class="brand-copy">
+      <b>DISASTER MONITOR</b>
+      <small>VEHICLE TERMINAL</small>
+    </span>
+  </a>
+  <nav class="topnav" aria-label="Primary navigation">
+    <a href="index.html">Dashboard</a>
+    <a href="satellite-map.html">3D Map</a>
+    <a href="alert-center.html">Alert Center</a>
+    <a href="vehicle.html" class="active" aria-current="page">Vehicle</a>
+  </nav>
+  <div class="top-actions">
+    <div class="status-chip warn" id="gatewayChip" role="status" aria-live="polite" title="Local gateway connection">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="gatewayChipText">GATEWAY · CHECKING</span>
+    </div>
+    <div class="status-chip warn" id="modeChip" title="Current dispatch mode">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="modeChipText">MODE · CHECKING</span>
+    </div>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="hero">
+    <div>
+      <div class="eyebrow">On-board receiver feed</div>
+      <h1>Vehicle <span>command terminal.</span></h1>
+      <p>Live view of the latest dispatch written to the vehicle feed. The terminal polls Firebase and shows the exact alert, readings and route the vehicle receives.</p>
+    </div>
+    <div class="hero-meta">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>Firebase live sync</span>
+      <span>·</span>
+      <span>Updated <b id="lastUpdated">--</b></span>
+    </div>
+  </section>
+
+  <div class="layout">
+    <div class="col-main">
+      <section class="panel" aria-labelledby="commandTitle">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">Latest dispatch</div>
+            <h2 id="commandTitle">Incoming command</h2>
+            <p>Written by the alert gateway to <code>/vehicle/last_command.json</code>.</p>
+          </div>
+        </div>
+        <div id="commandWrap" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <aside class="col-side">
+      <section class="panel" aria-labelledby="terminalTitle">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">Link status</div>
+            <h2 id="terminalTitle">Terminal feed</h2>
+          </div>
+        </div>
+        <div class="feed-status">
+          <div class="feed-row">
+            <span class="feed-ico" aria-hidden="true">📡</span>
+            <div class="feed-copy"><b>Command feed</b><small id="feedText">checking Firebase…</small></div>
+            <span class="mini-badge" id="feedBadge">WAIT</span>
+          </div>
+          <div class="feed-row">
+            <span class="feed-ico" aria-hidden="true">⚙️</span>
+            <div class="feed-copy"><b>Local gateway</b><small id="gatewayText">waiting for heartbeat…</small></div>
+            <span class="mini-badge" id="gatewayBadge">WAIT</span>
+          </div>
+          <div class="feed-row">
+            <span class="feed-ico" aria-hidden="true">🔀</span>
+            <div class="feed-copy"><b>Dispatch mode</b><small id="modeText">checking mode…</small></div>
+            <span class="mini-badge" id="modeBadge">—</span>
+          </div>
+        </div>
+        <p class="note">No command yet? Open the <a href="alert-center.html">Alert Center</a>, run a <b>[TEST]</b> drill, or switch to Auto Message Mode and let a live sensor trigger dispatch.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="sensorsTitle">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">Site snapshot</div>
+            <h2 id="sensorsTitle">Sensor feeds</h2>
+          </div>
+        </div>
+        <div class="feed-status">
+          <div class="feed-row">
+            <span class="feed-ico" aria-hidden="true">🔥</span>
+            <div class="feed-copy"><b>Fire node</b><small id="fireText">waiting for data</small></div>
+            <span class="mini-badge" id="fireBadge">WAIT</span>
+          </div>
+          <div class="feed-row">
+            <span class="feed-ico" aria-hidden="true">🌊</span>
+            <div class="feed-copy"><b>Flood node</b><small id="floodText">waiting for data</small></div>
+            <span class="mini-badge" id="floodBadge">WAIT</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="howTitle">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">Operations</div>
+            <h2 id="howTitle">How this works</h2>
+          </div>
+        </div>
+        <p class="note">The gateway publishes one command per dispatch. This terminal is read-only: it never acknowledges or clears alerts, so you can refresh or reopen it at any time without losing the last command.</p>
+        <p class="note">On a real vehicle install, point your on-board receiver at the same Firebase path and forward <code>title</code>, <code>message</code>, <code>location</code> and <code>mapUrl</code> to the driver display.</p>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    Unified Disaster Monitor &middot; Vehicle Terminal &middot; Firebase RTDB
+    <span class="footer-sep">·</span> <a href="index.html">Dashboard</a>
+    <span class="footer-sep">·</span> <a href="satellite-map.html">3D Map</a>
+    <span class="footer-sep">·</span> <a href="alert-center.html">Alert Center</a>
+  </footer>
+</main>
+
+<script src="alert-common.js"></script>
+<script>
+(function () {
+  'use strict';
+  var H = window.AlertHub;
+  if (!H) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { command: null, loaded: false, lastRenderedKey: '', flash: false, gateway: null, mode: 'manual', sensors: { fire: null, flood: null } };
+
+  function toNum(v) {
+    if (typeof v === 'number' && isFinite(v)) return v;
+    if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v);
+    return null;
+  }
+  function epochSeconds(v) {
+    var n = toNum(v);
+    if (n === null) return null;
+    return n > 100000000000 ? n / 1000 : n;
+  }
+  function setBadge(el, text, tone) {
+    if (!el) return;
+    el.className = 'mini-badge' + (tone ? ' ' + tone : '');
+    el.textContent = text;
+  }
+  function setUpdated() {
+    try { $('lastUpdated').textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Kolkata', hour12: false }) + ' NPT'; }
+    catch (e) { $('lastUpdated').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; }
+  }
+  function readingChips(cmd) {
+    var r = cmd && cmd.readings ? cmd.readings : {};
+    var kind = cmd && cmd.kind === 'flood' ? 'flood' : 'fire';
+    var chips = [];
+    function add(label, value) {
+      if (value === null || value === undefined || value === '') return;
+      chips.push('<span class="reading-chip">' + H.escapeHtml(label) + ' <b>' + H.escapeHtml(value) + '</b></span>');
+    }
+    if (kind === 'flood') {
+      if (r.waterCm !== null && r.waterCm !== undefined) add('Water', Number(r.waterCm).toFixed(1) + ' cm');
+      if (r.tempC !== null && r.tempC !== undefined) add('Temp', Number(r.tempC).toFixed(1) + ' °C');
+      if (r.pressureHpa !== null && r.pressureHpa !== undefined) add('Pressure', Number(r.pressureHpa).toFixed(1) + ' hPa');
+    } else {
+      if (r.co2 !== null && r.co2 !== undefined) add('CO₂', Math.round(Number(r.co2)) + ' ppm');
+      if (r.tempC !== null && r.tempC !== undefined) add('Temp', Number(r.tempC).toFixed(1) + ' °C');
+      if (r.humidity !== null && r.humidity !== undefined) add('Humidity', Math.round(Number(r.humidity)) + ' %');
+      if (r.heat !== undefined) add('Heat switch', r.heat ? 'SHORTED' : 'OPEN');
+      if (r.why) add('Reason', r.why);
+    }
+    return chips.join('');
+  }
+  function renderCommand() {
+    var wrap = $('commandWrap');
+    if (!state.loaded) {
+      wrap.innerHTML = '<div class="command-empty"><span class="empty-ico" aria-hidden="true">📡</span><b>Listening for vehicle commands</b><small>Checking the Firebase vehicle feed now.</small></div>';
+      return;
+    }
+    var cmd = state.command;
+    if (!cmd || typeof cmd !== 'object') {
+      wrap.innerHTML = '<div class="command-empty"><span class="empty-ico" aria-hidden="true">🚑</span><b>No vehicle command yet</b><small>Run a [TEST] drill from the Alert Center or trigger a live alert in Auto Message Mode. The latest dispatch will appear here.</small></div>';
+      return;
+    }
+    var kind = cmd.kind === 'flood' ? 'flood' : 'fire';
+    var site = H.SITES[kind] || H.SITES.fire;
+    var cls = cmd.test ? 'test' : kind;
+    var icon = cmd.test ? '🧪' : site.icon;
+    var sentMs = Number(cmd.sentAtMs) || (Date.parse(cmd.sentAt || '') || 0);
+    var createdMs = Number(cmd.createdAtMs) || (Date.parse(cmd.createdAt || '') || 0);
+    var loc = cmd.location && typeof cmd.location === 'object' ? cmd.location : {};
+    var lat = toNum(loc.lat);
+    var lng = toNum(loc.lng);
+    var coords = lat !== null && lng !== null ? lat.toFixed(5) + ', ' + lng.toFixed(5) : '--';
+    var mapUrl = cmd.mapUrl || 'satellite-map.html?site=' + kind;
+    var gmap = cmd.googleMapsUrl || ('https://www.google.com/maps/search/?api=1&query=' + coords);
+    var title = cmd.title || (kind === 'flood' ? 'FLOOD ALERT' : 'FIRE ALERT');
+    wrap.innerHTML = '<article class="command-card ' + cls + (state.flash ? ' flash' : '') + '">' +
+      '<div class="command-top">' +
+        '<span class="command-ico" aria-hidden="true">' + icon + '</span>' +
+        '<div class="command-title"><h3>' + H.escapeHtml(title) + '</h3><small>' + H.escapeHtml(loc.name || site.name) + ' · issued ' + H.escapeHtml(H.timeAgo(createdMs)) + '</small></div>' +
+        '<div class="command-badges">' +
+          (cmd.test ? '<span class="badge test">TEST DRILL</span>' : '<span class="badge ' + kind + '">' + (kind === 'flood' ? 'FLOOD' : 'FIRE') + '</span>') +
+          '<span class="badge live">DISPATCHED</span>' +
+        '</div>' +
+      '</div>' +
+      '<p class="command-message">' + H.escapeHtml(cmd.message || cmd.subject || '') + '</p>' +
+      '<div class="reading-chips">' + readingChips(cmd) + '</div>' +
+      '<div class="command-grid">' +
+        '<div class="command-fact"><span>Sent (NPT)</span><b>' + H.escapeHtml(sentMs ? H.formatNpt(sentMs) : '--') + '</b></div>' +
+        '<div class="command-fact"><span>Dispatch mode</span><b>' + H.escapeHtml(String(cmd.dispatchMode || 'auto').toUpperCase()) + '</b></div>' +
+        '<div class="command-fact"><span>Vehicle location</span><b>' + H.escapeHtml(coords) + '</b></div>' +
+        '<div class="command-fact"><span>Alert ID</span><b>' + H.escapeHtml(cmd.alertId || cmd.id || '--') + '</b></div>' +
+        '<div class="command-fact"><span>Issued by</span><b>' + H.escapeHtml(cmd.issuedBy || 'alert-gateway') + '</b></div>' +
+        '<div class="command-fact"><span>Command age</span><b>' + H.escapeHtml(H.timeAgo(sentMs)) + '</b></div>' +
+      '</div>' +
+      '<div class="command-actions">' +
+        '<a class="btn primary" href="' + H.escapeHtml(mapUrl) + '" target="_blank" rel="noopener">Open 3D map</a>' +
+        '<a class="btn" href="' + H.escapeHtml(gmap) + '" target="_blank" rel="noopener">Google Maps route</a>' +
+        '<a class="btn" href="alert-center.html">Alert Center</a>' +
+      '</div>' +
+      '<details class="raw-json"><summary>Raw command payload</summary><pre>' + H.escapeHtml(JSON.stringify(cmd, null, 2)) + '</pre></details>' +
+    '</article>';
+    state.flash = false;
+  }
+  function renderGateway() {
+    var info = H.gatewayOnline(state.gateway);
+    var chip = $('gatewayChip');
+    var text = $('gatewayChipText');
+    chip.classList.remove('ok', 'warn', 'bad');
+    var badge = $('gatewayBadge');
+    var gtext = $('gatewayText');
+    if (info.online) {
+      chip.classList.add(info.degraded ? 'warn' : 'ok');
+      text.textContent = info.degraded ? 'GATEWAY · DEGRADED' : 'GATEWAY · ONLINE';
+      setBadge(badge, info.degraded ? 'WARN' : 'LIVE', info.degraded ? 'warn' : 'ok');
+      gtext.textContent = 'Heartbeat ' + Math.max(0, Math.round(info.ageS || 0)) + ' s ago';
+    } else if (!state.gateway) {
+      chip.classList.add('warn');
+      text.textContent = 'GATEWAY · NOT CONNECTED';
+      setBadge(badge, 'OFF', 'warn');
+      gtext.textContent = 'no heartbeat yet';
+    } else {
+      chip.classList.add('bad');
+      text.textContent = 'GATEWAY · OFFLINE';
+      setBadge(badge, 'OFF', 'bad');
+      gtext.textContent = info.ageS !== null ? 'last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'no valid heartbeat';
+    }
+  }
+  function renderMode() {
+    var auto = state.mode === 'auto';
+    var chip = $('modeChip');
+    chip.classList.remove('ok', 'warn', 'bad');
+    chip.classList.add(auto ? 'warn' : 'ok');
+    $('modeChipText').textContent = auto ? 'MODE · AUTO' : 'MODE · MANUAL';
+    setBadge($('modeBadge'), auto ? 'AUTO' : 'MANUAL', auto ? 'warn' : 'ok');
+    $('modeText').textContent = auto ? 'live alerts dispatch instantly' : 'alerts wait for operator approval';
+  }
+  function renderFeed() {
+    var loaded = state.loaded;
+    var has = !!(state.command && typeof state.command === 'object');
+    setBadge($('feedBadge'), !loaded ? 'WAIT' : has ? 'LIVE' : 'EMPTY', !loaded ? '' : has ? 'ok' : 'warn');
+    $('feedText').textContent = !loaded ? 'checking Firebase…' : has ? 'command received · ' + H.timeAgo(Number(state.command.sentAtMs) || Date.parse(state.command.sentAt || '')) : 'connected · no command yet';
+  }
+  function renderSensors() {
+    var now = Date.now();
+    var raw = state.sensors.fire;
+    if (!raw) { $('fireText').textContent = 'waiting for data'; setBadge($('fireBadge'), 'WAIT', ''); }
+    else {
+      var latest = raw.latest || {};
+      var rx = raw.rx || {};
+      var ts = epochSeconds(latest.ts); if (ts === null) ts = epochSeconds(rx.ts);
+      var live = ts !== null && latest.ts !== undefined && now / 1000 - ts >= -5 && now / 1000 - ts <= 8;
+      var active = live && latest.fire === true;
+      if (active) {
+        var b = [];
+        if (toNum(latest.temp_c) !== null) b.push(toNum(latest.temp_c).toFixed(1) + ' °C');
+        if (toNum(latest.co2_ppm) !== null) b.push(Math.round(toNum(latest.co2_ppm)) + ' ppm');
+        $('fireText').textContent = 'FIRE DETECTED' + (b.length ? ' · ' + b.join(' · ') : '');
+        setBadge($('fireBadge'), 'FIRE', 'bad');
+      } else if (live) {
+        $('fireText').textContent = 'No fire · ' + (toNum(latest.temp_c) !== null ? toNum(latest.temp_c).toFixed(1) + ' °C' : 'live');
+        setBadge($('fireBadge'), 'LIVE', 'ok');
+      } else {
+        $('fireText').textContent = 'Stale / offline';
+        setBadge($('fireBadge'), 'STALE', 'warn');
+      }
+    }
+    raw = state.sensors.flood;
+    if (!raw) { $('floodText').textContent = 'waiting for data'; setBadge($('floodBadge'), 'WAIT', ''); }
+    else {
+      var fl = raw.latest || {};
+      var fts = epochSeconds(fl.ts);
+      var flive = fts !== null && fl.D !== undefined && now / 1000 - fts >= -5 && now / 1000 - fts <= 3.5;
+      var water = toNum(fl.D);
+      if (flive && water !== null && water < 10) { $('floodText').textContent = 'FLOOD · ' + water.toFixed(1) + ' cm'; setBadge($('floodBadge'), 'FLOOD', 'bad'); }
+      else if (flive && water !== null && water <= 20) { $('floodText').textContent = 'Watch · ' + water.toFixed(1) + ' cm'; setBadge($('floodBadge'), 'WATCH', 'warn'); }
+      else if (flive && water !== null) { $('floodText').textContent = 'Safe · ' + water.toFixed(1) + ' cm'; setBadge($('floodBadge'), 'SAFE', 'ok'); }
+      else { $('floodText').textContent = 'Stale / offline'; setBadge($('floodBadge'), 'STALE', 'warn'); }
+    }
+  }
+  function poll() {
+    Promise.all([
+      H.getJson('/vehicle/last_command.json').catch(function () { return null; }),
+      H.getJson('/alertSystem/gateway.json').catch(function () { return null; }),
+      H.loadMode(),
+      H.getJson('/fire.json').catch(function () { return null; }),
+      H.getJson('/flood.json').catch(function () { return null; })
+    ]).then(function (values) {
+      var cmd = values[0] && typeof values[0] === 'object' ? values[0] : null;
+      var key = cmd ? String(cmd.alertId || cmd.id || '') + '|' + String(cmd.sentAtMs || cmd.sentAt || '') : '';
+      var prevRendered = state.lastRenderedKey;
+      var changed = key !== prevRendered;
+      var firstLoad = !state.loaded;
+      state.command = cmd;
+      state.loaded = true;
+      state.lastRenderedKey = key;
+      state.flash = Boolean(key && changed);
+      state.gateway = values[1];
+      state.mode = H.normalizeMode(values[2]);
+      state.sensors.fire = values[3];
+      state.sensors.flood = values[4];
+      setUpdated();
+      if (firstLoad || changed) renderCommand();
+      renderGateway();
+      renderMode();
+      renderFeed();
+      renderSensors();
+    });
+  }
+  poll();
+  setInterval(poll, 3000);
+  setInterval(function () { renderSensors(); renderFeed(); }, 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+})();
+</script>
+</body>
+</html>

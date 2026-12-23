@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05080f">
+<title>Alert Command Center | Unified Disaster Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%230b1322'/%3E%3Cpath d='M24 9c4 5.5 9 9.6 9 16.2 0 5.3-4 9.3-9 9.3s-9-4-9-9.3c0-2.2.7-4.2 2-6 .3 2 1.3 3.5 2.8 4.2C19 18.6 20.6 13.9 24 9Z' fill='%23fb7185'/%3E%3Cpath d='M8 37c4 2.6 8 2.6 12 0s8-2.6 12 0 4.6 1.7 8 0' fill='none' stroke='%2322d3ee' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="alert-center.css">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="brand" href="index.html" title="Back to disaster dashboard">
+    <span class="brand-logo" aria-hidden="true">
+      <svg viewBox="0 0 48 48">
+        <defs>
+          <linearGradient id="ac-logo-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#101d33"/>
+            <stop offset="1" stop-color="#062d3f"/>
+          </linearGradient>
+        </defs>
+        <circle cx="24" cy="24" r="23" fill="url(#ac-logo-bg)"/>
+        <path d="M24 9c4.2 5.4 9.2 9.8 9.2 16.5 0 5.4-4.1 9.4-9.2 9.4s-9.2-4-9.2-9.4c0-2.3.8-4.4 2.1-6.2.3 2 1.3 3.6 2.8 4.3C19.1 18.8 20.7 14.1 24 9Z" fill="#fb7185"/>
+        <path d="M24 21.7c2.2 2.5 4.6 4.7 4.6 8 0 2.6-2.1 4.6-4.6 4.6s-4.6-2-4.6-4.6c0-3.3 2.4-5.5 4.6-8Z" fill="#fbbf24"/>
+        <path d="M8 37.2c4 2.6 8 2.6 12 0s8-2.6 12 0 4.6 1.7 8 0" fill="none" stroke="#22d3ee" stroke-width="2.7" stroke-linecap="round"/>
+        <path d="M9 41c3.5 2.2 7 2.2 10.5 0s7-2.2 10.5 0 6 1.5 9 0" fill="none" stroke="#67e8f9" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+      </svg>
+    </span>
+    <span class="brand-copy">
+      <b>DISASTER MONITOR</b>
+      <small>ALERT COMMAND CENTER</small>
+    </span>
+  </a>
+  <nav class="topnav" aria-label="Primary navigation">
+    <a href="index.html">Dashboard</a>
+    <a href="satellite-map.html">3D Map</a>
+    <a href="alert-center.html" class="active" aria-current="page">Alert Center</a>
+    <a href="vehicle.html">Vehicle</a>
+  </nav>
+  <div class="top-actions">
+    <div class="status-chip warn" id="gatewayChip" role="status" aria-live="polite" title="Local gateway connection">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="gatewayChipText">GATEWAY · CHECKING</span>
+    </div>
+    <button class="mode-toggle" id="modeToggle" type="button" aria-pressed="false">
+      <span class="mode-dot" aria-hidden="true"></span>
+      <span class="mode-copy">
+        <b data-mode-label>MANUAL MODE</b>
+        <small data-mode-hint>Alerts wait for an operator to send</small>
+      </span>
+    </button>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Emergency operations</div>
+      <h1>Dispatch alerts. <span>Protect people.</span></h1>
+      <p>Manage every recipient group, approve sensor alerts and watch SMS, email and vehicle delivery in one live console.</p>
+    </div>
+    <div class="hero-meta">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>Firebase live sync</span>
+      <span class="meta-sep">·</span>
+      <span>Updated <b id="lastUpdated">--</b></span>
+    </div>
+  </section>
+
+  <section class="stats" aria-label="Alert center overview">
+    <article class="stat-card mode-card" id="modeStat">
+      <div class="stat-kicker">Dispatch mode</div>
+      <div class="stat-value" id="modeStatValue">MANUAL</div>
+      <p id="modeStatText">New alerts wait in the approval queue.</p>
+    </article>
+    <article class="stat-card" id="gatewayStat">
+      <div class="stat-kicker">Local gateway</div>
+      <div class="stat-value" id="gatewayStatValue">CHECKING</div>
+      <p id="gatewayStatText">Waiting for the first heartbeat…</p>
+      <div class="transport-pills" id="gatewayTransports"></div>
+    </article>
+    <article class="stat-card" id="sensorStat">
+      <div class="stat-kicker">Sensor feeds</div>
+      <div class="sensor-rows">
+        <div class="sensor-row">
+          <span class="sensor-ico fire" aria-hidden="true">🔥</span>
+          <div><b>Fire node</b><small id="fireSensorText">waiting for data</small></div>
+          <span class="mini-badge" id="fireSensorBadge">WAIT</span>
+        </div>
+        <div class="sensor-row">
+          <span class="sensor-ico flood" aria-hidden="true">🌊</span>
+          <div><b>Flood node</b><small id="floodSensorText">waiting for data</small></div>
+          <span class="mini-badge" id="floodSensorBadge">WAIT</span>
+        </div>
+      </div>
+    </article>
+    <article class="stat-card" id="recipientStat">
+      <div class="stat-kicker">Active recipients</div>
+      <div class="stat-value" id="recipientStatValue">0</div>
+      <p id="recipientStatText">No contacts configured yet.</p>
+      <div class="group-mini" id="recipientStatGroups"></div>
+    </article>
+  </section>
+
+  <div class="layout">
+    <div class="col-main">
+      <section class="panel" aria-labelledby="recipientsTitle">
+        <div class="panel-head">
+          <div>
+            <div class="eyebrow">Directory</div>
+            <h2 id="recipientsTitle">Recipients</h2>
+            <p>Route alerts to the right people and emergency services. Contacts are stored in Firebase.</p>
+          </div>
+          <button class="btn primary" id="addContactBtn" type="button">
+            <span aria-hidden="true">＋</span> Add contact
+          </button>
+        </div>
+        <div class="group-tabs" id="groupTabs" role="tablist" aria-label="Recipient groups"></div>
+        <div class="contact-list" id="contactList" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="pendingTitle">
+        <div class="panel-head compact">
+          <div>
+            <div class="eyebrow">Approval queue</div>
+            <h2 id="pendingTitle">Pending alerts <span class="count-badge" id="pendingCount">0</span></h2>
+            <p>Manual-mode alerts wait here until an operator sends or dismisses them.</p>
+          </div>
+          <button class="btn ghost sm" id="refreshBtn" type="button">Refresh now</button>
+        </div>
+        <div class="pending-list" id="pendingList" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="logTitle">
+        <div class="panel-head compact">
+          <div>
+            <div class="eyebrow">Audit trail</div>
+            <h2 id="logTitle">Activity log <span class="count-badge" id="logCount">0</span></h2>
+            <p>Every pending alert, dispatch, test and dismissal recorded by the gateway.</p>
+          </div>
+        </div>
+        <div class="log-list" id="logList" aria-live="polite"></div>
+      </section>
+    </div>
+
+    <aside class="col-side">
+      <section class="panel" aria-labelledby="channelsTitle">
+        <div class="panel-head compact">
+          <div>
+            <div class="eyebrow">Delivery</div>
+            <h2 id="channelsTitle">Channels &amp; routing</h2>
+            <p>Choose how alerts leave the system and which groups receive them.</p>
+          </div>
+        </div>
+        <div class="setting-list" id="channelSettings">
+          <label class="setting-row" for="channelSms">
+            <span class="setting-ico sms" aria-hidden="true">💬</span>
+            <span class="setting-copy">
+              <b>SMS</b>
+              <small>Text message to every routed phone number.</small>
+              <em class="channel-status" id="channelStatusSms">checking transport…</em>
+            </span>
+            <span class="switch"><input type="checkbox" id="channelSms" data-setting="channel" data-key="sms" checked><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="setting-row" for="channelEmail">
+            <span class="setting-ico email" aria-hidden="true">✉️</span>
+            <span class="setting-copy">
+              <b>Email</b>
+              <small>HTML and plain-text alert through SMTP.</small>
+              <em class="channel-status" id="channelStatusEmail">checking transport…</em>
+            </span>
+            <span class="switch"><input type="checkbox" id="channelEmail" data-setting="channel" data-key="email" checked><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="setting-row" for="channelVehicle">
+            <span class="setting-ico vehicle" aria-hidden="true">🚑</span>
+            <span class="setting-copy">
+              <b>Vehicle data</b>
+              <small>Publishes the command to the vehicle terminal feed.</small>
+              <em class="channel-status" id="channelStatusVehicle">checking transport…</em>
+            </span>
+            <span class="switch"><input type="checkbox" id="channelVehicle" data-setting="channel" data-key="vehicle" checked><span class="slider" aria-hidden="true"></span></span>
+          </label>
+        </div>
+
+        <div class="divider"></div>
+        <div class="subhead">
+          <b>Group routing</b>
+          <small>Turn a whole group on or off for every alert.</small>
+        </div>
+        <div class="setting-list groups" id="groupSettings">
+          <label class="setting-row slim" for="groupMobile">
+            <span class="setting-ico" aria-hidden="true">📱</span>
+            <span class="setting-copy"><b>Mobile / Community</b><small>Residents, volunteers and field responders</small></span>
+            <span class="switch"><input type="checkbox" id="groupMobile" data-setting="group" data-key="mobile" checked><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="setting-row slim" for="groupPolice">
+            <span class="setting-ico" aria-hidden="true">🛡️</span>
+            <span class="setting-copy"><b>Police</b><small>Control room and patrol units</small></span>
+            <span class="switch"><input type="checkbox" id="groupPolice" data-setting="group" data-key="police" checked><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="setting-row slim" for="groupAmbulance">
+            <span class="setting-ico" aria-hidden="true">🚑</span>
+            <span class="setting-copy"><b>Ambulance</b><small>Emergency medical transport</small></span>
+            <span class="switch"><input type="checkbox" id="groupAmbulance" data-setting="group" data-key="ambulance" checked><span class="slider" aria-hidden="true"></span></span>
+          </label>
+          <label class="setting-row slim" for="groupHospital">
+            <span class="setting-ico" aria-hidden="true">🏥</span>
+            <span class="setting-copy"><b>Hospital</b><small>Emergency departments and triage</small></span>
+            <span class="switch"><input type="checkbox" id="groupHospital" data-setting="group" data-key="hospital" checked><span class="slider" aria-hidden="true"></span></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel test-panel" aria-labelledby="testTitle">
+        <div class="panel-head compact">
+          <div>
+            <div class="eyebrow">Drill</div>
+            <h2 id="testTitle">Send a test alert</h2>
+            <p>Runs a clearly marked <b>[TEST]</b> drill through the enabled channels and routed groups.</p>
+          </div>
+        </div>
+        <div class="test-actions">
+          <button class="test-btn fire" id="testFireBtn" type="button">
+            <span class="test-ico" aria-hidden="true">🔥</span>
+            <span><b>Fire test</b><small>Heat + CO₂ drill</small></span>
+          </button>
+          <button class="test-btn flood" id="testFloodBtn" type="button">
+            <span class="test-ico" aria-hidden="true">🌊</span>
+            <span><b>Flood test</b><small>5.0 cm water drill</small></span>
+          </button>
+        </div>
+        <p class="test-hint" id="testHint">Tests are queued for the local gateway and never create a pending emergency.</p>
+      </section>
+
+      <section class="panel setup-panel" aria-labelledby="setupTitle">
+        <details id="setupPanel">
+          <summary>
+            <span>
+              <span class="eyebrow">Operations</span>
+              <b id="setupTitle">Gateway connection guide</b>
+            </span>
+            <span class="summary-arrow" aria-hidden="true">⌄</span>
+          </summary>
+          <div class="setup-body">
+            <p>Start the local gateway on the computer connected to your SIM7600 / SMTP account:</p>
+            <pre><code>npm run gateway</code></pre>
+            <ul>
+              <li><b>SMS:</b> set <code>DISASTER_SMS_PORT=COM6</code> and choose the ESP32 gateway or direct AT protocol.</li>
+              <li><b>Email:</b> set <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> and <code>SMTP_FROM</code>.</li>
+              <li><b>Vehicle:</b> writes <code>/vehicle/last_command.json</code> in Firebase; open the Vehicle Terminal to view it.</li>
+              <li><b>No hardware?</b> The gateway falls back to simulated SMS/email and labels the log honestly.</li>
+            </ul>
+            <p class="setup-note">This portal writes to the Firebase RTDB directly. Add database rules or auth before exposing real contact data publicly.</p>
+          </div>
+        </details>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    Unified Disaster Monitor &middot; Alert Command Center &middot; Fire + flood sensor fusion &middot; Firebase RTDB
+    <span class="footer-sep">·</span> <a href="satellite-map.html">Open 3D Map</a> <span class="footer-sep">·</span> <a href="vehicle.html">Vehicle Terminal</a>
+  </footer>
+</main>
+
+<div class="modal" id="contactModal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="contactModalTitle">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow">Recipient directory</div>
+        <h2 id="contactModalTitle">Add contact</h2>
+      </div>
+      <button class="icon-close" id="contactClose" type="button" aria-label="Close contact form">&times;</button>
+    </div>
+    <form id="contactForm" novalidate>
+      <input type="hidden" id="contactId" value="">
+      <div class="field-grid">
+        <label class="field">
+          <span>Group</span>
+          <select id="contactGroup" required>
+            <option value="mobile">📱 Mobile / Community</option>
+            <option value="police">🛡️ Police</option>
+            <option value="ambulance">🚑 Ambulance</option>
+            <option value="hospital">🏥 Hospital</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Full name <i>*</i></span>
+          <input id="contactName" type="text" maxlength="80" autocomplete="name" placeholder="e.g. Aarav Sharma" required>
+        </label>
+        <label class="field">
+          <span>Phone number</span>
+          <input id="contactPhone" type="tel" maxlength="40" autocomplete="tel" placeholder="+977 980 000 0000">
+        </label>
+        <label class="field">
+          <span>Email address</span>
+          <input id="contactEmail" type="email" maxlength="120" autocomplete="email" placeholder="name@example.org">
+        </label>
+        <label class="field wide">
+          <span>Address / note</span>
+          <input id="contactAddress" type="text" maxlength="160" autocomplete="street-address" placeholder="Ward, landmark or desk location">
+        </label>
+      </div>
+      <label class="check-line" for="contactEnabled">
+        <input id="contactEnabled" type="checkbox" checked>
+        <span>Contact is active and should receive alerts</span>
+      </label>
+      <p class="form-error" id="contactError" role="alert"></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="contactCancel" type="button">Cancel</button>
+        <button class="btn primary" id="contactSubmit" type="submit">Save contact</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+
+<script src="alert-common.js"></script>
+<script src="alert-center.js"></script>
+</body>
+</html>
