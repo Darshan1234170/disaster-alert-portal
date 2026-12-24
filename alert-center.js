@@ -365,7 +365,7 @@
       } else if (!gw) {
         chip.classList.add('warn');
         chipText.textContent = 'GATEWAY · NOT CONNECTED';
-        chip.title = 'No gateway heartbeat found in Firebase — click Connect Gateway.';
+        chip.title = 'No gateway heartbeat found in Firebase — plug in the SIM7600 to connect automatically.';
       } else {
         chip.classList.add('bad');
         chipText.textContent = 'GATEWAY · OFFLINE';
@@ -378,7 +378,7 @@
     if (value && text) {
       if (!gw) {
         value.textContent = 'OFFLINE';
-        text.textContent = 'No heartbeat yet. Plug in the SIM7600 and click Connect Gateway.';
+        text.textContent = 'No heartbeat yet. Plug in the SIM7600 — it connects automatically, or select its COM port and click Connect Gateway.';
       } else if (info.online) {
         value.textContent = info.degraded ? 'DEGRADED' : 'ONLINE';
         var lp = isObj(gw.lastPoll) ? gw.lastPoll : {};
@@ -390,7 +390,7 @@
         value.textContent = 'OFFLINE';
         text.textContent = (info.ageS !== null
           ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago · gateway stopped or unreachable.'
-          : 'Gateway has not sent a valid heartbeat yet.') + ' Click Connect Gateway to reconnect.';
+          : 'Gateway has not sent a valid heartbeat yet.') + ' Plug in the SIM7600 or select its COM port and click Connect Gateway.';
       }
     }
 
@@ -1095,6 +1095,7 @@
     $('testFloodBtn').addEventListener('click', function () { sendTest('flood'); });
 
     H.bindConnectGateway(document.querySelectorAll('[data-connect-gateway]'), {
+      select: $('simPortSelect'),
       onToast: toast,
       onConnected: function () {
         setTimeout(function () { refreshAll(true); }, 1800);

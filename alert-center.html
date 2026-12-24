@@ -44,10 +44,15 @@
       <span class="status-dot" aria-hidden="true"></span>
       <span id="gatewayChipText">GATEWAY · CHECKING</span>
     </div>
-    <button class="gateway-connect-btn" id="connectGatewayBtn" type="button" data-connect-gateway title="Detect the SIM7600 over USB and start the local gateway">
-      <span aria-hidden="true">🔌</span>
-      <span class="connect-label">Connect Gateway</span>
-    </button>
+    <span class="sim-connect-group">
+      <select class="sim-port-select" id="simPortSelect" aria-label="Select the SIM7600 COM port" title="SIM7600 COM port. Auto-detect prefers the SIM7600 AT port.">
+        <option value="">Detecting SIM7600…</option>
+      </select>
+      <button class="gateway-connect-btn" id="connectGatewayBtn" type="button" data-connect-gateway title="Detect the SIM7600 over USB and start the local gateway, or connect the selected COM port">
+        <span aria-hidden="true">🔌</span>
+        <span class="connect-label">Connect Gateway</span>
+      </button>
+    </span>
     <button class="mode-toggle" id="modeToggle" type="button" aria-pressed="false">
       <span class="mode-dot" aria-hidden="true"></span>
       <span class="mode-copy">

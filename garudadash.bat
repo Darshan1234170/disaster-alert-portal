@@ -4,14 +4,18 @@ title Garuda AI Dashboard
 
 cd /d "%~dp0"
 
+set "SYSDIR=%~dp0..\disaster-alert-system"
+for %%I in ("%SYSDIR%") do set "SYSDIR=%%~fI"
+
 rem Start the local gateway controller (used by the Connect Gateway button) if it is not running.
 netstat -ano -p tcp | findstr /R /C:":8791 .*LISTENING" >nul 2>nul
 if errorlevel 1 (
-  powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath 'node' -ArgumentList 'scripts/gateway-control.js' -WorkingDirectory 'C:\Users\ACER\disaster-alert-system' -WindowStyle Hidden"
+  powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath 'node' -ArgumentList 'scripts/gateway-control.js' -WorkingDirectory $env:SYSDIR -WindowStyle Hidden"
 )
 
 set "PORT=8790"
 set "URL=http://127.0.0.1:%PORT%/"
+if /i "%~1"=="alert" set "URL=http://127.0.0.1:%PORT%/alert-center.html"
 
 netstat -ano -p tcp | findstr /R /C:":%PORT% .*LISTENING" >nul 2>nul
 if not errorlevel 1 (
@@ -49,5 +53,5 @@ if not "%RC%"=="0" (
 exit /b %RC%
 
 :openbrowser
-start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 90;$i++){try{$c=New-Object Net.Sockets.TcpClient;$c.Connect('127.0.0.1',%PORT%);$c.Close();Start-Process 'http://127.0.0.1:%PORT%/';exit}catch{Start-Sleep -Milliseconds 500}}"
+start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for($i=0;$i -lt 90;$i++){try{$c=New-Object Net.Sockets.TcpClient;$c.Connect('127.0.0.1',%PORT%);$c.Close();Start-Process '%URL%';exit}catch{Start-Sleep -Milliseconds 500}}"
 exit /b 0

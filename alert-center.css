@@ -167,6 +167,27 @@ code, pre { font-family: Consolas, "SFMono-Regular", Menlo, monospace; }
 .status-chip.warn { color: #fde68a; border-color: rgba(251, 191, 36, 0.34); background: rgba(120, 53, 15, 0.24); }
 .status-chip.bad { color: #fecdd3; border-color: rgba(251, 113, 133, 0.4); background: rgba(136, 19, 55, 0.28); }
 .status-chip.bad .status-dot { background: var(--bad); box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.18); }
+.sim-connect-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.sim-port-select {
+  height: 38px;
+  max-width: 210px;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 999px;
+  background: rgba(11, 19, 34, 0.78);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sim-port-select:disabled { opacity: 0.62; cursor: wait; }
+.sim-port-select option { background: #0b1322; color: #f1f5f9; }
 .gateway-connect-btn {
   display: inline-flex;
   align-items: center;
@@ -916,7 +937,9 @@ footer a { color: #93c5fd; }
   .brand-copy small { font-size: 7.5px; }
   .top-actions { width: 100%; align-items: stretch; flex-wrap: wrap; }
   .status-chip { flex: 1; justify-content: center; }
-  .gateway-connect-btn { flex: 1 1 100%; height: 40px; }
+  .sim-connect-group { flex: 1 1 100%; flex-wrap: wrap; }
+  .sim-port-select { flex: 1 1 150px; max-width: none; }
+  .gateway-connect-btn { flex: 1 1 auto; height: 40px; }
   .mode-toggle { flex: 1.4; max-width: none; }
   .mode-copy small { max-width: none; }
   .shell { padding: 20px 12px 28px; }

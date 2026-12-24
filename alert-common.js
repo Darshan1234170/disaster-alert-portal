@@ -10,8 +10,8 @@
     hospital: { label: 'Hospital', short: 'Hospital', icon: '🏥', hint: 'Emergency departments and triage desks' }
   };
   var SITES = {
-    fire: { name: 'Fire Node', node: 'FIRE NODE', call: 'FIRE-01', icon: '🔥', color: '#fb7185', at: [28.034812455213153, 82.4885765517654] },
-    flood: { name: 'Flood Node', node: 'FLOOD NODE', call: 'FLOOD-01', icon: '🌊', color: '#22d3ee', at: [28.04615884238348, 82.5046349119173] }
+    fire: { name: 'Fire Node', node: 'FIRE NODE', call: 'FIRE-01', icon: '🔥', color: '#fb7185', at: [28.038839507178835, 82.48761838684885] },
+    flood: { name: 'Flood Node', node: 'FLOOD NODE', call: 'FLOOD-01', icon: '🌊', color: '#22d3ee', at: [28.046092132070758, 82.50463942840659] }
   };
 
   function normalizeMode(value) {
@@ -198,8 +198,9 @@
 
   var GATEWAY_CONTROL_URL = 'http://127.0.0.1:8791';
 
-  function connectGateway(timeoutMs) {
-    var ms = Number(timeoutMs) || 60000;
+  function simControllerRequest(path, options) {
+    var opts = options || {};
+    var ms = Number(opts.timeoutMs) || 12000;
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, ms) : null;
     function cleanup() {
@@ -209,20 +210,24 @@
       }
     }
     var init = {
-      method: 'POST',
+      method: opts.method || 'GET',
       cache: 'no-store',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: '{}'
+      headers: { Accept: 'application/json' }
     };
+    if (opts.body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
     if (controller) init.signal = controller.signal;
-    return fetch(GATEWAY_CONTROL_URL + '/api/connect', init).catch(function (err) {
+    return fetch(GATEWAY_CONTROL_URL + path, init).catch(function (err) {
       cleanup();
       if (err && err.name === 'AbortError') {
-        throw new Error('Gateway connection timed out while probing the SIM7600.');
+        throw new Error('Local gateway controller timed out. Check that the SIM7600 is not busy and try again.');
       }
-      throw new Error('Local gateway controller is not running. Open garudadash.bat, then click Connect Gateway again.');
+      throw new Error('Local gateway controller is not running. Open garudadash.bat, then try again.');
     }).then(function (res) {
       return res.text().then(function (text) {
+        cleanup();
         var data = null;
         if (text) {
           try { data = JSON.parse(text); } catch (e) { data = null; }
@@ -232,19 +237,32 @@
         }
         return data;
       });
-    }).then(function (data) {
-      cleanup();
-      return data;
-    }, function (err) {
-      cleanup();
-      throw err;
     });
+  }
+
+  function connectGateway(timeoutMs, port) {
+    return simControllerRequest('/api/connect', {
+      method: 'POST',
+      body: port ? { port: String(port) } : {},
+      timeoutMs: Number(timeoutMs) || 60000
+    });
+  }
+
+  function listSimPorts(timeoutMs) {
+    return simControllerRequest('/api/sim/ports', { timeoutMs: Number(timeoutMs) || 15000 });
+  }
+
+  function getGatewayStatus(timeoutMs) {
+    return simControllerRequest('/api/status', { timeoutMs: Number(timeoutMs) || 5000 });
   }
 
   function bindConnectGateway(buttons, options) {
     var opts = options || {};
     var list = Array.prototype.slice.call(buttons || []).filter(Boolean);
+    var select = opts.select || document.getElementById('simPortSelect');
     var busy = false;
+    var portsLoaded = false;
+    var lastStateKey = '';
     var items = list.map(function (btn) {
       var label = btn.querySelector ? btn.querySelector('.connect-label') : null;
       return { btn: btn, label: label, idle: label ? label.textContent : btn.textContent };
@@ -257,29 +275,98 @@
         if (item.label) item.label.textContent = text;
         else item.btn.textContent = text;
       });
+      if (select) select.disabled = on;
+    }
+    function setOptions(ports, suggestedPort, status) {
+      if (!select) return;
+      var previous = select.value;
+      var firstLoad = !portsLoaded;
+      var autoLabel = status && status.connected
+        ? 'Auto · connected on ' + (status.port || 'COM')
+        : 'Auto-detect SIM7600';
+      select.innerHTML = '';
+      var autoOpt = document.createElement('option');
+      autoOpt.value = '';
+      autoOpt.textContent = autoLabel;
+      select.appendChild(autoOpt);
+      (ports || []).forEach(function (p) {
+        if (!p || !p.port) return;
+        var opt = document.createElement('option');
+        opt.value = p.port;
+        var label = String(p.name || 'COM port').replace(/\s*\(COM\d+\)\s*$/i, '');
+        opt.textContent = p.port + ' · ' + label + (p.likelySim ? ' (SIM7600 AT)' : '');
+        select.appendChild(opt);
+      });
+      if (previous && (ports || []).some(function (p) { return p && p.port === previous; })) {
+        select.value = previous;
+      } else if (firstLoad && suggestedPort) {
+        select.value = suggestedPort;
+      } else {
+        select.value = '';
+      }
+    }
+    function loadPorts() {
+      return listSimPorts().then(function (data) {
+        setOptions(data.ports || [], data.suggestedPort || '', data.status || null);
+        portsLoaded = true;
+        return data;
+      }).catch(function () {
+        if (select && select.options.length <= 1) {
+          select.innerHTML = '';
+          var opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'Controller offline';
+          select.appendChild(opt);
+        }
+        return null;
+      });
+    }
+    function refreshStatus() {
+      return getGatewayStatus().then(function (st) {
+        var key = (st.connected ? 'c:' + (st.port || '') : 'n') + '|' + (st.lastError || '');
+        if (!portsLoaded || key !== lastStateKey) {
+          lastStateKey = key;
+          loadPorts();
+        }
+        return st;
+      }).catch(function () { return null; });
     }
     function handle() {
       if (busy) return;
       busy = true;
       render(true);
-      connectGateway(60000).then(function (result) {
+      var port = select ? select.value : '';
+      connectGateway(60000, port).then(function (result) {
         var probe = result && result.probe ? result.probe : {};
-        var message = 'Gateway connected on ' + (result.port || 'SIM7600');
+        var message = 'SIM7600 connected on ' + (result.port || port || 'COM') + (port ? ' (selected port)' : ' (auto-detected)');
         if (probe.online === false) message += ' · SIM ready, waiting for network registration';
         else if (probe.registered) message += ' · SIM registered, signal ' + probe.csq + '/31';
         if (typeof opts.onToast === 'function') opts.onToast(message, probe.online === false ? 'warn' : 'ok');
         if (typeof opts.onConnected === 'function') opts.onConnected(result);
+        portsLoaded = false;
+        loadPorts();
       }).catch(function (err) {
         if (typeof opts.onToast === 'function') {
           opts.onToast('Connect Gateway failed: ' + (err && err.message ? err.message : String(err)), 'bad');
         }
+        portsLoaded = false;
+        loadPorts();
       }).then(function () {
         busy = false;
         render(false);
       });
     }
     items.forEach(function (item) { item.btn.addEventListener('click', handle); });
-    return { trigger: handle, render: render };
+    if (select) {
+      select.addEventListener('focus', function () { loadPorts(); });
+    }
+    window.addEventListener('focus', function () { loadPorts(); refreshStatus(); });
+    loadPorts();
+    refreshStatus();
+    setInterval(function () {
+      if (!document.hidden) refreshStatus();
+    }, 5000);
+    return { trigger: handle, render: render, refreshStatus: refreshStatus, loadPorts: loadPorts };
   }
 
   function mountModeToggle(el, options) {
@@ -412,6 +499,8 @@
     gatewayOnline: gatewayOnline,
     gatewayControlUrl: GATEWAY_CONTROL_URL,
     connectGateway: connectGateway,
+    listSimPorts: listSimPorts,
+    getGatewayStatus: getGatewayStatus,
     bindConnectGateway: bindConnectGateway,
     mountModeToggle: mountModeToggle,
     sendCommand: sendCommand,

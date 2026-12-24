@@ -191,6 +191,48 @@
   #fireVal.ok    { color: var(--green); }
   #fireVal.off   { color: var(--muted); }
 
+  .rfd-connect-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .rfd-port-select {
+    flex: 1 1 210px;
+    min-width: 0;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .rfd-connect-btn {
+    height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--navy);
+    border-radius: 8px;
+    background: var(--navy);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rfd-connect-btn:hover { background: #1e293b; }
+  .rfd-connect-btn:disabled { opacity: 0.62; cursor: wait; }
+  .rfd-connect-btn:focus-visible { outline: 3px solid #0ea5e9; outline-offset: 2px; }
+  .rfd-link-line { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 8px; }
+  .rfd-link-line.ok { color: var(--green); }
+  .rfd-link-line.bad { color: var(--red); }
+  body.rfd-connected .rfd-connect-row { display: none; }
+  body.rfd-connected #fireVal { font-size: 54px; }
+
   .co2-warn-box {
     display: none;
     margin-top: 10px;
@@ -346,15 +388,6 @@
   .ops-link:hover { background: #f1f5f9; border-color: #cbd5e1; }
   .ops-link.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
   .ops-link.primary:hover { background: #1e293b; }
-  .ops-connect {
-    cursor: pointer;
-    font-family: inherit;
-    background: linear-gradient(135deg, #059669, #0891b2);
-    border-color: transparent;
-    color: #fff;
-  }
-  .ops-connect:hover { background: linear-gradient(135deg, #10b981, #06b6d4); border-color: transparent; }
-  .ops-connect:disabled { opacity: 0.62; cursor: wait; }
   .ops-link:focus-visible { outline: 3px solid #0ea5e9; outline-offset: 2px; }
   .ops-toast {
     position: fixed;
@@ -415,9 +448,6 @@
   </button>
   <div class="ops-actions">
     <span class="ops-chip" id="dashPendingChip">PENDING: 0</span>
-    <button class="ops-link ops-connect" id="dashConnectGatewayBtn" type="button" data-connect-gateway title="Detect the SIM7600 over USB and start the local gateway">
-      <span aria-hidden="true">🔌</span><span class="connect-label">Connect Gateway</span>
-    </button>
     <span class="ops-chip" id="dashGatewayChip">GATEWAY · CHECKING</span>
     <a class="ops-link primary" href="alert-center.html">Alert Center &rarr;</a>
     <a class="ops-link" href="vehicle.html">Vehicle</a>
@@ -496,6 +526,13 @@
     <div class="label">Fire detection node &middot; RFD868ux</div>
     <div class="value" id="fireVal">--</div>
     <div class="state-line" id="fireStateLine">waiting for fire node&hellip;</div>
+    <div class="rfd-connect-row">
+      <select class="rfd-port-select" id="rfdPortSelect" aria-label="Select the RFD868ux COM port">
+        <option value="">Detecting COM ports&hellip;</option>
+      </select>
+      <button class="rfd-connect-btn" id="rfdConnectBtn" type="button">Connect RFD</button>
+    </div>
+    <div class="rfd-link-line" id="rfdLinkLine">RFD receiver not connected &mdash; select COM port and click Connect RFD</div>
     <div class="co2-warn-box" id="co2WarnBox"></div>
     <div class="status-grid">
       <div class="stat"><div class="k">Temp</div><div class="v" id="fireTemp">--</div></div>
@@ -1042,7 +1079,7 @@
         gchip.classList.add('bad');
         gchip.textContent = 'GATEWAY · OFFLINE';
       }
-      gchip.title = (info.ageS !== null ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'No gateway heartbeat') + (info.online ? '' : ' — click Connect Gateway to connect the SIM7600');
+      gchip.title = info.ageS !== null ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'No gateway heartbeat';
     }
   }
 
@@ -1057,6 +1094,213 @@
     }).catch(function () {});
   }
 
+  var RFD_CONTROL_URL = (H && H.gatewayControlUrl) || 'http://127.0.0.1:8791';
+  var rfdState = { portsBusy: false, portsPromise: null, connected: false, busy: false, lastStatus: null, online: null };
+
+  function rfdRequest(path, options) {
+    var opts = options || {};
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, opts.timeoutMs || 8000) : null;
+    function cleanup() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+    var headers = { Accept: 'application/json' };
+    var init = { method: opts.method || 'GET', cache: 'no-store', headers: headers };
+    if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    if (controller) init.signal = controller.signal;
+    return fetch(RFD_CONTROL_URL + path, init).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        if (text) {
+          try { data = JSON.parse(text); } catch (e) { data = null; }
+        }
+        if (!res.ok || !data || data.ok === false) {
+          var httpErr = new Error(data && data.error ? String(data.error) : 'Gateway controller returned HTTP ' + res.status);
+          httpErr.isHttpError = true;
+          throw httpErr;
+        }
+        return data;
+      });
+    }).then(function (data) {
+      cleanup();
+      return data;
+    }, function (err) {
+      cleanup();
+      if (err && err.isHttpError) throw err;
+      if (err && err.name === 'AbortError') throw new Error('Local gateway controller timed out.');
+      throw new Error('Local gateway controller is not running. Open garudadash.bat first.');
+    });
+  }
+
+  function renderRfdLink(status) {
+    var line = $('rfdLinkLine');
+    var isConnected = Boolean(status && status.connected);
+    if (document.body) document.body.classList.toggle('rfd-connected', isConnected);
+    if (!line) return;
+    line.className = 'rfd-link-line';
+    if (!status) {
+      line.textContent = 'RFD receiver not connected — select COM port and click Connect RFD';
+      return;
+    }
+    var err = status.lastError ? String(status.lastError) : '';
+    if (status.connected) {
+      var bits = ['RFD CONNECTED · ' + (status.port || 'COM') + (status.baud ? ' @ ' + status.baud + ' baud' : '')];
+      if (status.lastLineAtMs) {
+        var age = Math.max(0, Math.round((Date.now() - status.lastLineAtMs) / 1000));
+        bits.push(age <= 1 ? 'receiving fire data' : 'last line ' + age + ' s ago');
+        if (age > 12) {
+          line.classList.add('bad');
+          bits.push('no new data — check fire node power/RF');
+        } else {
+          line.classList.add('ok');
+        }
+      } else {
+        bits.push('waiting for fire node lines');
+      }
+      if (err) bits.push(err);
+      line.textContent = bits.join(' · ');
+    } else if (status.connecting) {
+      line.textContent = 'Opening ' + (status.port || 'RFD COM port') + '…';
+    } else if (err) {
+      line.classList.add('bad');
+      line.textContent = 'RFD receiver error: ' + err;
+    } else {
+      line.textContent = 'RFD receiver not connected — select COM port and click Connect RFD';
+    }
+  }
+
+  function loadRfdPorts() {
+    var sel = $('rfdPortSelect');
+    if (!sel) return Promise.resolve(null);
+    if (rfdState.portsBusy) return rfdState.portsPromise || Promise.resolve(null);
+    rfdState.portsBusy = true;
+    var current = sel.value;
+    var p = rfdRequest('/api/rfd/ports', { timeoutMs: 12000 }).then(function (data) {
+      var ports = Array.isArray(data.ports) ? data.ports : [];
+      var selected = current || data.suggestedPort || data.preferredPort || (ports[0] ? ports[0].port : '');
+      if (!ports.some(function (item) { return item.port === selected; })) {
+        selected = ports.length ? ports[0].port : '';
+      }
+      var html = '';
+      if (!ports.length) {
+        html = '<option value="">No COM ports found — plug in the RFD868ux</option>';
+      } else {
+        html = ports.map(function (item) {
+          var label = item.name && item.name.indexOf(item.port) >= 0 ? item.name : item.port + (item.name ? ' — ' + item.name : '');
+          if (item.likelyRfd) label += ' · likely RFD';
+          return '<option value="' + H.escapeHtml(item.port) + '"' + (item.port === selected ? ' selected' : '') + '>' + H.escapeHtml(label) + '</option>';
+        }).join('');
+      }
+      sel.innerHTML = html;
+      if (selected) sel.value = selected;
+      return data;
+    }).catch(function (err) {
+      sel.innerHTML = '<option value="">Controller offline</option>';
+      var line = $('rfdLinkLine');
+      if (line) {
+        line.className = 'rfd-link-line bad';
+        line.textContent = err.message;
+      }
+      return null;
+    }).then(function (result) {
+      rfdState.portsBusy = false;
+      rfdState.portsPromise = null;
+      return result;
+    });
+    rfdState.portsPromise = p;
+    return p;
+  }
+
+  function refreshRfdStatus() {
+    return rfdRequest('/api/rfd/status', { timeoutMs: 4000 }).then(function (data) {
+      var wasOffline = rfdState.online === false;
+      rfdState.online = true;
+      rfdState.lastStatus = data;
+      rfdState.connected = data.connected === true;
+      renderRfdLink(data);
+      if (wasOffline) loadRfdPorts();
+      return data;
+    }).catch(function (err) {
+      rfdState.online = false;
+      rfdState.connected = false;
+      var line = $('rfdLinkLine');
+      if (line) {
+        line.className = 'rfd-link-line bad';
+        line.textContent = err.message;
+      }
+      return null;
+    });
+  }
+
+  function connectRfd() {
+    var sel = $('rfdPortSelect');
+    var btn = $('rfdConnectBtn');
+    var line = $('rfdLinkLine');
+    if (!sel || !btn || rfdState.busy) return;
+    rfdState.busy = true;
+    btn.disabled = true;
+    var port = sel.value;
+    var ready = port ? Promise.resolve(true) : loadRfdPorts().then(function () {
+      port = sel.value;
+      if (!port) {
+        showOpsToast('No RFD COM port detected. Plug in the RFD868ux receiver, then click Connect RFD.', 'warn');
+        return false;
+      }
+      showOpsToast('COM ports refreshed — selected ' + port + '. Click Connect RFD to connect.', 'warn');
+      return false;
+    });
+    ready.then(function (go) {
+      if (!go) return null;
+      btn.textContent = 'Connecting…';
+      if (line) {
+        line.className = 'rfd-link-line';
+        line.textContent = 'Opening ' + port + ' @ 57600 baud…';
+      }
+      return rfdRequest('/api/rfd/connect', { method: 'POST', body: { port: port, baud: 57600 }, timeoutMs: 22000 }).then(function (data) {
+        var st = data.status || data;
+        rfdState.lastStatus = st;
+        rfdState.connected = st.connected === true;
+        renderRfdLink(st);
+        showOpsToast('RFD connected on ' + (data.port || port) + ' · reading fire node data', 'ok');
+        setTimeout(refreshRfdStatus, 600);
+      }).catch(function (err) {
+        showOpsToast('Connect RFD failed: ' + err.message, 'bad');
+        if (line) {
+          line.className = 'rfd-link-line bad';
+          line.textContent = 'RFD connect failed: ' + err.message;
+        }
+        loadRfdPorts();
+      });
+    }).then(function () {
+      rfdState.busy = false;
+      btn.disabled = false;
+      btn.textContent = 'Connect RFD';
+    });
+  }
+
+  function initRfd() {
+    var btn = $('rfdConnectBtn');
+    var sel = $('rfdPortSelect');
+    if (!btn || !sel) return;
+    btn.addEventListener('click', connectRfd);
+    sel.addEventListener('focus', function () { loadRfdPorts(); });
+    window.addEventListener('focus', function () {
+      loadRfdPorts();
+      refreshRfdStatus();
+    });
+    loadRfdPorts();
+    refreshRfdStatus();
+    setInterval(function () {
+      if (!document.hidden) refreshRfdStatus();
+    }, 2000);
+  }
+
   if (H) {
     modeCtl = H.mountModeToggle($('dashModeToggle'), {
       onMode: function (mode) {
@@ -1065,13 +1309,6 @@
         if (changed) setTimeout(refreshOps, 900);
       },
       onToast: showOpsToast
-    });
-    H.bindConnectGateway(document.querySelectorAll('[data-connect-gateway]'), {
-      onToast: showOpsToast,
-      onConnected: function () {
-        setTimeout(refreshOps, 1800);
-        setTimeout(refreshOps, 4500);
-      }
     });
     H.watchSummary(function (err, summary) {
       if (err || !summary) return;
@@ -1090,6 +1327,7 @@
     });
   }
 
+  initRfd();
   poll();
   setInterval(poll, POLL_MS);
 })();
