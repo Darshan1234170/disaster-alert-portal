@@ -346,6 +346,15 @@
   .ops-link:hover { background: #f1f5f9; border-color: #cbd5e1; }
   .ops-link.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
   .ops-link.primary:hover { background: #1e293b; }
+  .ops-connect {
+    cursor: pointer;
+    font-family: inherit;
+    background: linear-gradient(135deg, #059669, #0891b2);
+    border-color: transparent;
+    color: #fff;
+  }
+  .ops-connect:hover { background: linear-gradient(135deg, #10b981, #06b6d4); border-color: transparent; }
+  .ops-connect:disabled { opacity: 0.62; cursor: wait; }
   .ops-link:focus-visible { outline: 3px solid #0ea5e9; outline-offset: 2px; }
   .ops-toast {
     position: fixed;
@@ -406,6 +415,9 @@
   </button>
   <div class="ops-actions">
     <span class="ops-chip" id="dashPendingChip">PENDING: 0</span>
+    <button class="ops-link ops-connect" id="dashConnectGatewayBtn" type="button" data-connect-gateway title="Detect the SIM7600 over USB and start the local gateway">
+      <span aria-hidden="true">🔌</span><span class="connect-label">Connect Gateway</span>
+    </button>
     <span class="ops-chip" id="dashGatewayChip">GATEWAY · CHECKING</span>
     <a class="ops-link primary" href="alert-center.html">Alert Center &rarr;</a>
     <a class="ops-link" href="vehicle.html">Vehicle</a>
@@ -1030,7 +1042,7 @@
         gchip.classList.add('bad');
         gchip.textContent = 'GATEWAY · OFFLINE';
       }
-      gchip.title = info.ageS !== null ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'No gateway heartbeat';
+      gchip.title = (info.ageS !== null ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'No gateway heartbeat') + (info.online ? '' : ' — click Connect Gateway to connect the SIM7600');
     }
   }
 
@@ -1053,6 +1065,13 @@
         if (changed) setTimeout(refreshOps, 900);
       },
       onToast: showOpsToast
+    });
+    H.bindConnectGateway(document.querySelectorAll('[data-connect-gateway]'), {
+      onToast: showOpsToast,
+      onConnected: function () {
+        setTimeout(refreshOps, 1800);
+        setTimeout(refreshOps, 4500);
+      }
     });
     H.watchSummary(function (err, summary) {
       if (err || !summary) return;

@@ -44,6 +44,10 @@
       <span class="status-dot" aria-hidden="true"></span>
       <span id="gatewayChipText">GATEWAY · CHECKING</span>
     </div>
+    <button class="gateway-connect-btn" id="connectGatewayBtn" type="button" data-connect-gateway title="Detect the SIM7600 over USB and start the local gateway">
+      <span aria-hidden="true">🔌</span>
+      <span class="connect-label">Connect Gateway</span>
+    </button>
     <button class="mode-toggle" id="modeToggle" type="button" aria-pressed="false">
       <span class="mode-dot" aria-hidden="true"></span>
       <span class="mode-copy">
@@ -78,7 +82,7 @@
     <article class="stat-card" id="gatewayStat">
       <div class="stat-kicker">Local gateway</div>
       <div class="stat-value" id="gatewayStatValue">CHECKING</div>
-      <p id="gatewayStatText">Waiting for the first heartbeat…</p>
+      <p id="gatewayStatText">Waiting for the first heartbeat… plug in the SIM7600 and click Connect Gateway.</p>
       <div class="transport-pills" id="gatewayTransports"></div>
     </article>
     <article class="stat-card" id="sensorStat">
@@ -244,10 +248,11 @@
             <span class="summary-arrow" aria-hidden="true">⌄</span>
           </summary>
           <div class="setup-body">
-            <p>Start the local gateway on the computer connected to your SIM7600 / SMTP account:</p>
-            <pre><code>npm run gateway</code></pre>
+            <p>Connect the SIM7600 over USB, then click <b>Connect Gateway</b> at the top of the page. The local controller detects the SIM7600 AT port automatically, verifies the modem, updates <code>DISASTER_SMS_PORT</code> in <code>.env</code> and starts the gateway.</p>
+            <pre><code>garudadash.bat   (starts the dashboard and local gateway controller)</code></pre>
             <ul>
-              <li><b>SMS:</b> set <code>DISASTER_SMS_PORT=COM6</code> and choose the ESP32 gateway or direct AT protocol.</li>
+              <li><b>SMS:</b> the detected AT port is saved automatically (for example <code>COM46</code>) using the direct AT protocol.</li>
+              <li><b>SIM not registered?</b> The button still connects the gateway; the probe result shows whether the SIM has network signal.</li>
               <li><b>Email:</b> set <code>SMTP_HOST</code>, <code>SMTP_USER</code>, <code>SMTP_PASS</code> and <code>SMTP_FROM</code>.</li>
               <li><b>Vehicle:</b> writes <code>/vehicle/last_command.json</code> in Firebase; open the Vehicle Terminal to view it.</li>
               <li><b>No hardware?</b> The gateway falls back to simulated SMS/email and labels the log honestly.</li>

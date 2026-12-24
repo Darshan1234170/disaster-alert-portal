@@ -167,6 +167,29 @@ code, pre { font-family: Consolas, "SFMono-Regular", Menlo, monospace; }
 .status-chip.warn { color: #fde68a; border-color: rgba(251, 191, 36, 0.34); background: rgba(120, 53, 15, 0.24); }
 .status-chip.bad { color: #fecdd3; border-color: rgba(251, 113, 133, 0.4); background: rgba(136, 19, 55, 0.28); }
 .status-chip.bad .status-dot { background: var(--bad); box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.18); }
+.gateway-connect-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(5, 150, 105, 0.85), rgba(8, 145, 178, 0.85));
+  color: #ecfeff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -14px rgba(52, 211, 153, 0.65);
+  transition: transform 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.gateway-connect-btn:hover { transform: translateY(-1px); border-color: rgba(103, 232, 249, 0.85); background: linear-gradient(135deg, #059669, #0891b2); }
+.gateway-connect-btn:active { transform: translateY(0); }
+.gateway-connect-btn:disabled { opacity: 0.62; cursor: wait; transform: none; }
 @keyframes softPulse {
   0%, 100% { box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18); }
   50% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0.04); }
@@ -891,8 +914,9 @@ footer a { color: #93c5fd; }
   .topbar { padding: 11px 12px; }
   .brand-copy b { font-size: 12px; }
   .brand-copy small { font-size: 7.5px; }
-  .top-actions { width: 100%; align-items: stretch; }
+  .top-actions { width: 100%; align-items: stretch; flex-wrap: wrap; }
   .status-chip { flex: 1; justify-content: center; }
+  .gateway-connect-btn { flex: 1 1 100%; height: 40px; }
   .mode-toggle { flex: 1.4; max-width: none; }
   .mode-copy small { max-width: none; }
   .shell { padding: 20px 12px 28px; }
@@ -912,6 +936,7 @@ footer a { color: #93c5fd; }
   .stats { grid-template-columns: 1fr; }
   .topnav a { padding: 7px 11px; font-size: 10px; }
   .status-chip { font-size: 9px; padding: 0 10px; }
+  .gateway-connect-btn { font-size: 9.5px; padding: 0 11px; }
   .mode-toggle { padding: 6px 10px 6px 9px; gap: 8px; }
   .mode-copy b { font-size: 9.5px; }
   .mode-copy small { font-size: 8.5px; }

@@ -328,7 +328,7 @@
       } else if (!desc) {
         text = 'NO GATEWAY HEARTBEAT';
         cls += ' off';
-        title = 'Start the local gateway to see transport status.';
+        title = 'Click Connect Gateway to start the local gateway.';
       } else {
         var mode = String(desc.mode || 'off').toLowerCase();
         var provider = String(desc.provider || 'unknown').toUpperCase();
@@ -365,11 +365,11 @@
       } else if (!gw) {
         chip.classList.add('warn');
         chipText.textContent = 'GATEWAY · NOT CONNECTED';
-        chip.title = 'No gateway heartbeat found in Firebase';
+        chip.title = 'No gateway heartbeat found in Firebase — click Connect Gateway.';
       } else {
         chip.classList.add('bad');
         chipText.textContent = 'GATEWAY · OFFLINE';
-        chip.title = info.ageS !== null ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'Gateway has no valid heartbeat timestamp';
+        chip.title = (info.ageS !== null ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago' : 'Gateway has no valid heartbeat timestamp') + ' — click Connect Gateway to reconnect.';
       }
     }
 
@@ -378,7 +378,7 @@
     if (value && text) {
       if (!gw) {
         value.textContent = 'OFFLINE';
-        text.textContent = 'No heartbeat yet. Run npm run gateway on the connected computer.';
+        text.textContent = 'No heartbeat yet. Plug in the SIM7600 and click Connect Gateway.';
       } else if (info.online) {
         value.textContent = info.degraded ? 'DEGRADED' : 'ONLINE';
         var lp = isObj(gw.lastPoll) ? gw.lastPoll : {};
@@ -388,9 +388,9 @@
         text.textContent = 'Heartbeat ' + age + ' · ' + pollText + detail;
       } else {
         value.textContent = 'OFFLINE';
-        text.textContent = info.ageS !== null
+        text.textContent = (info.ageS !== null
           ? 'Last heartbeat ' + Math.round(info.ageS) + ' s ago · gateway stopped or unreachable.'
-          : 'Gateway has not sent a valid heartbeat yet.';
+          : 'Gateway has not sent a valid heartbeat yet.') + ' Click Connect Gateway to reconnect.';
       }
     }
 
@@ -1093,6 +1093,14 @@
 
     $('testFireBtn').addEventListener('click', function () { sendTest('fire'); });
     $('testFloodBtn').addEventListener('click', function () { sendTest('flood'); });
+
+    H.bindConnectGateway(document.querySelectorAll('[data-connect-gateway]'), {
+      onToast: toast,
+      onConnected: function () {
+        setTimeout(function () { refreshAll(true); }, 1800);
+        setTimeout(function () { refreshAll(true); }, 4500);
+      }
+    });
 
     Array.prototype.forEach.call(document.querySelectorAll('input[data-setting]'), function (input) {
       input.addEventListener('change', onSettingChange);

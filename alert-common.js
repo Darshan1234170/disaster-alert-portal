@@ -196,6 +196,92 @@
     return postJson('/alertSystem/commands.json', payload);
   }
 
+  var GATEWAY_CONTROL_URL = 'http://127.0.0.1:8791';
+
+  function connectGateway(timeoutMs) {
+    var ms = Number(timeoutMs) || 60000;
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, ms) : null;
+    function cleanup() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    }
+    var init = {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: '{}'
+    };
+    if (controller) init.signal = controller.signal;
+    return fetch(GATEWAY_CONTROL_URL + '/api/connect', init).catch(function (err) {
+      cleanup();
+      if (err && err.name === 'AbortError') {
+        throw new Error('Gateway connection timed out while probing the SIM7600.');
+      }
+      throw new Error('Local gateway controller is not running. Open garudadash.bat, then click Connect Gateway again.');
+    }).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        if (text) {
+          try { data = JSON.parse(text); } catch (e) { data = null; }
+        }
+        if (!res.ok || !data || data.ok === false) {
+          throw new Error(data && data.error ? String(data.error) : 'Gateway controller returned HTTP ' + res.status);
+        }
+        return data;
+      });
+    }).then(function (data) {
+      cleanup();
+      return data;
+    }, function (err) {
+      cleanup();
+      throw err;
+    });
+  }
+
+  function bindConnectGateway(buttons, options) {
+    var opts = options || {};
+    var list = Array.prototype.slice.call(buttons || []).filter(Boolean);
+    var busy = false;
+    var items = list.map(function (btn) {
+      var label = btn.querySelector ? btn.querySelector('.connect-label') : null;
+      return { btn: btn, label: label, idle: label ? label.textContent : btn.textContent };
+    });
+    function render(on) {
+      items.forEach(function (item) {
+        item.btn.disabled = on;
+        item.btn.setAttribute('aria-busy', String(on));
+        var text = on ? 'Connecting…' : item.idle;
+        if (item.label) item.label.textContent = text;
+        else item.btn.textContent = text;
+      });
+    }
+    function handle() {
+      if (busy) return;
+      busy = true;
+      render(true);
+      connectGateway(60000).then(function (result) {
+        var probe = result && result.probe ? result.probe : {};
+        var message = 'Gateway connected on ' + (result.port || 'SIM7600');
+        if (probe.online === false) message += ' · SIM ready, waiting for network registration';
+        else if (probe.registered) message += ' · SIM registered, signal ' + probe.csq + '/31';
+        if (typeof opts.onToast === 'function') opts.onToast(message, probe.online === false ? 'warn' : 'ok');
+        if (typeof opts.onConnected === 'function') opts.onConnected(result);
+      }).catch(function (err) {
+        if (typeof opts.onToast === 'function') {
+          opts.onToast('Connect Gateway failed: ' + (err && err.message ? err.message : String(err)), 'bad');
+        }
+      }).then(function () {
+        busy = false;
+        render(false);
+      });
+    }
+    items.forEach(function (item) { item.btn.addEventListener('click', handle); });
+    return { trigger: handle, render: render };
+  }
+
   function mountModeToggle(el, options) {
     if (!el) return null;
     var opts = options || {};
@@ -324,6 +410,9 @@
     loadSummary: loadSummary,
     watchSummary: watchSummary,
     gatewayOnline: gatewayOnline,
+    gatewayControlUrl: GATEWAY_CONTROL_URL,
+    connectGateway: connectGateway,
+    bindConnectGateway: bindConnectGateway,
     mountModeToggle: mountModeToggle,
     sendCommand: sendCommand,
     normalizeMode: normalizeMode,
