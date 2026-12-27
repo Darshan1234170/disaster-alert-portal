@@ -10,7 +10,7 @@
     hospital: { label: 'Hospital', short: 'Hospital', icon: '🏥', hint: 'Emergency departments and triage desks' }
   };
   var SITES = {
-    fire: { name: 'Fire Node', node: 'FIRE NODE', call: 'FIRE-01', icon: '🔥', color: '#fb7185', at: [28.038839507178835, 82.48761838684885] },
+    fire: { name: 'Fire Node', node: 'FIRE NODE', call: 'FIRE-01', icon: '🔥', color: '#fb7185', at: [28.02759527586599, 82.48658406700034] },
     flood: { name: 'Flood Node', node: 'FLOOD NODE', call: 'FLOOD-01', icon: '🌊', color: '#22d3ee', at: [28.046092132070758, 82.50463942840659] }
   };
 
